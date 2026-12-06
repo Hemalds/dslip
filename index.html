@@ -1,0 +1,3472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dispatch Slip</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- jsPDF & AutoTable for Direct PDF Generation & Mobile Sharing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <!-- JSZip for Generating Ready-to-Deploy GitHub PWA ZIP Package -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <!-- PWA Meta & Dynamic Manifest -->
+  <meta name="theme-color" content="#0a0c10" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Dispatch Slip" />
+  <link id="pwa-manifest-link" rel="manifest" href="./manifest.json" />
+  <link id="pwa-apple-icon" rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            charcoal: {
+              950: '#0a0c10',
+              900: '#11141c',
+              850: '#171b26',
+              800: '#1e2433',
+              700: '#2d3548',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0a0c10;
+      color: #f3f4f6;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 10mm;
+      }
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      .print-size-block {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .print-vertical-table {
+        page-break-inside: auto;
+      }
+      .print-vertical-table thead {
+        display: table-header-group;
+      }
+      .print-vertical-table tfoot {
+        display: table-footer-group;
+      }
+      .print-vertical-table tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-amber-500 selection:text-charcoal-950">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ================= ADD ITEM DIALOG BOX (PRE-EXISTING LIST + CUSTOM SIZE) ================= -->
+  <div id="add-item-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-charcoal-900 border border-charcoal-700 rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-charcoal-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-plus-circle text-amber-400"></i> Add Item to Dispatch Slip
+          </h3>
+          <p class="text-xs text-gray-400 mt-0.5">Select sizes from your pre-existing list or enter a new size</p>
+        </div>
+        <button type="button" onclick="closeAddItemModal()" class="w-8 h-8 rounded-lg bg-charcoal-800 hover:bg-charcoal-700 text-gray-400 hover:text-white flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-5 overflow-y-auto space-y-5 flex-1">
+        <!-- Pre-Existing Sizes List -->
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="text-xs font-bold uppercase tracking-wider text-amber-400">
+              1. Select from Pre-Existing Sizes
+            </label>
+            <div class="flex items-center gap-2 text-xs">
+              <button type="button" onclick="selectAllCatalogSizes()" class="text-gray-300 hover:text-amber-400 font-semibold transition">Select All</button>
+              <span class="text-gray-600">•</span>
+              <button type="button" onclick="clearCatalogSelection()" class="text-gray-400 hover:text-white transition">Clear</button>
+              <span class="text-gray-600">•</span>
+              <button type="button" onclick="confirmResetCatalog()" class="text-gray-500 hover:text-rose-400 transition">Reset List</button>
+            </div>
+          </div>
+
+          <div id="catalog-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <!-- Populated dynamically from sizeCatalog -->
+          </div>
+        </div>
+
+        <!-- Divider -->
+        <div class="relative flex py-1 items-center">
+          <div class="flex-grow border-t border-charcoal-800"></div>
+          <span class="flex-shrink mx-3 text-[11px] font-bold uppercase tracking-wider text-gray-500">OR ADD CUSTOM SIZE</span>
+          <div class="flex-grow border-t border-charcoal-800"></div>
+        </div>
+
+        <!-- Custom Size Form -->
+        <div class="bg-charcoal-850 border border-charcoal-800 rounded-xl p-4 space-y-3">
+          <label class="block text-xs font-bold uppercase tracking-wider text-gray-300">
+            2. New Custom Size
+          </label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <input type="text" id="modal-custom-size" placeholder="e.g. 22x28 or 36x48"
+                onkeydown="if(event.key==='Enter'){ event.preventDefault(); addCustomSizeFromModal(); }"
+                class="w-full bg-charcoal-900 border border-charcoal-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold text-white outline-none transition">
+            </div>
+            <div>
+              <input type="text" id="modal-custom-note" placeholder="Optional note (e.g. Heavy)"
+                onkeydown="if(event.key==='Enter'){ event.preventDefault(); addCustomSizeFromModal(); }"
+                class="w-full bg-charcoal-900 border border-charcoal-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none transition">
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <label class="inline-flex items-center gap-2 text-xs text-gray-300 cursor-pointer select-none">
+              <input type="checkbox" id="modal-save-to-catalog" checked class="w-4 h-4 rounded accent-amber-500">
+              <span>Save to pre-existing list for future slips</span>
+            </label>
+
+            <button type="button" onclick="addCustomSizeFromModal()"
+              class="px-4 py-2 rounded-xl bg-charcoal-800 hover:bg-charcoal-700 border border-charcoal-600 text-amber-400 text-xs font-bold flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-plus"></i> Add Custom Size
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 py-3.5 bg-charcoal-950/70 border-t border-charcoal-800 flex items-center justify-between gap-3">
+        <span id="modal-selected-count" class="text-xs font-mono text-gray-400">0 sizes selected</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeAddItemModal()" class="px-4 py-2 rounded-xl bg-charcoal-800 hover:bg-charcoal-700 text-gray-300 text-xs sm:text-sm font-semibold transition">
+            Cancel
+          </button>
+          <button type="button" onclick="addSelectedCatalogSizesToSlip()"
+            class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-charcoal-950 text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-lg shadow-amber-500/20 transition">
+            <i class="fa-solid fa-check"></i> Add Selected to Slip
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= BULK ADD / PASTE WEIGHTS MODAL ================= -->
+  <div id="bulk-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-charcoal-900 border border-charcoal-700 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-charcoal-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-layer-group text-amber-400"></i> Bulk Add Bag Weights
+          </h3>
+          <p id="bulk-modal-subtitle" class="text-xs font-mono text-amber-400 mt-0.5">Target Size</p>
+        </div>
+        <button type="button" onclick="closeBulkModal()" class="w-8 h-8 rounded-lg bg-charcoal-800 hover:bg-charcoal-700 text-gray-400 hover:text-white flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <!-- Tabs -->
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-charcoal-950 border border-charcoal-800">
+          <button type="button" id="bulk-tab-repeat" onclick="switchBulkTab('repeat')" class="py-2 rounded-lg text-xs font-bold bg-amber-500 text-charcoal-950 transition">
+            Repeat Same Weight
+          </button>
+          <button type="button" id="bulk-tab-paste" onclick="switchBulkTab('paste')" class="py-2 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition">
+            Paste Weight List
+          </button>
+        </div>
+
+        <!-- Tab 1: Repeat Same Weight -->
+        <div id="bulk-panel-repeat" class="space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="bulk-repeat-count" class="block text-xs font-semibold text-gray-400 mb-1.5">Number of Bags</label>
+              <input type="number" id="bulk-repeat-count" inputmode="numeric" min="1" max="500" value="10"
+                class="w-full bg-charcoal-850 border border-charcoal-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold text-white outline-none">
+            </div>
+            <div>
+              <label for="bulk-repeat-weight" class="block text-xs font-semibold text-gray-400 mb-1.5">Weight per Bag (kg)</label>
+              <input type="number" id="bulk-repeat-weight" inputmode="decimal" step="0.01" placeholder="e.g. 25.50"
+                onkeydown="if(event.key==='Enter'){ event.preventDefault(); applyBulkAdd(); }"
+                class="w-full bg-charcoal-850 border border-charcoal-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold text-white outline-none">
+            </div>
+          </div>
+          <p class="text-[11px] text-gray-500">Adds multiple identical bag weight entries at once (you can still edit any individual bag afterwards).</p>
+        </div>
+
+        <!-- Tab 2: Paste List -->
+        <div id="bulk-panel-paste" class="hidden space-y-2">
+          <label for="bulk-paste-text" class="block text-xs font-semibold text-gray-400">Paste or type weights separated by space, comma, or new line</label>
+          <textarea id="bulk-paste-text" rows="4" placeholder="e.g. 24.5, 25.1, 24.8, 25.0, 24.9"
+            class="w-full bg-charcoal-850 border border-charcoal-700 focus:border-amber-500 rounded-xl p-3 text-sm font-mono text-white outline-none"></textarea>
+          <p id="bulk-paste-preview" class="text-xs font-mono text-amber-400">0 valid weights detected</p>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-charcoal-950/70 border-t border-charcoal-800 flex justify-end gap-2">
+        <button type="button" onclick="closeBulkModal()" class="px-4 py-2 rounded-xl bg-charcoal-800 hover:bg-charcoal-700 text-gray-300 text-xs sm:text-sm font-semibold transition">
+          Cancel
+        </button>
+        <button type="button" onclick="applyBulkAdd()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-charcoal-950 text-xs sm:text-sm font-bold transition">
+          Add Bags
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SAVED DRAFTS MODAL ================= -->
+  <div id="drafts-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-charcoal-900 border border-charcoal-700 rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-5 py-4 border-b border-charcoal-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-folder-open text-amber-400"></i> Saved Dispatch Slips
+          </h3>
+          <p class="text-xs text-gray-400 mt-0.5">Load or delete previously saved slips from this browser</p>
+        </div>
+        <button type="button" onclick="closeDraftsModal()" class="w-8 h-8 rounded-lg bg-charcoal-800 hover:bg-charcoal-700 text-gray-400 hover:text-white flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <!-- Auto-Delete Retention Setting Bar -->
+      <div class="px-5 py-2.5 bg-charcoal-850/80 border-b border-charcoal-800 flex flex-wrap items-center justify-between gap-2">
+        <label for="draft-retention-select" class="text-xs font-semibold text-gray-300 flex items-center gap-1.5">
+          <i class="fa-solid fa-clock-rotate-left text-amber-400"></i> Auto-delete drafts older than:
+        </label>
+        <select id="draft-retention-select" onchange="updateDraftRetention(this.value)"
+          class="bg-charcoal-900 border border-charcoal-700 focus:border-amber-500 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-amber-400 outline-none transition">
+          <option value="0">Never (Keep Forever)</option>
+          <option value="1">24 Hours (1 Day)</option>
+          <option value="7" selected>7 Days</option>
+          <option value="15">15 Days</option>
+          <option value="30">30 Days</option>
+          <option value="60">60 Days</option>
+          <option value="90">90 Days</option>
+        </select>
+      </div>
+      <div id="drafts-list" class="p-5 overflow-y-auto space-y-2.5 flex-1">
+        <!-- Rendered dynamically -->
+      </div>
+      <div class="px-5 py-3.5 bg-charcoal-950/70 border-t border-charcoal-800 flex justify-end">
+        <button type="button" onclick="closeDraftsModal()" class="px-4 py-2 rounded-xl bg-charcoal-800 hover:bg-charcoal-700 text-gray-300 text-xs font-semibold transition">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= COMPANY PRINT HEADER MODAL ================= -->
+  <div id="company-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-charcoal-900 border border-charcoal-700 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-charcoal-800 flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-building text-amber-400"></i> Company Print Header
+        </h3>
+        <button type="button" onclick="closeCompanyModal()" class="w-8 h-8 rounded-lg bg-charcoal-800 hover:bg-charcoal-700 text-gray-400 hover:text-white flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3.5">
+        <div>
+          <label for="comp-name" class="block text-xs font-semibold text-gray-400 mb-1.5">Company / Mill Name</label>
+          <input type="text" id="comp-name" class="w-full bg-charcoal-850 border border-charcoal-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white outline-none">
+        </div>
+        <div>
+          <label for="comp-tagline" class="block text-xs font-semibold text-gray-400 mb-1.5">Subtitle / Products</label>
+          <input type="text" id="comp-tagline" class="w-full bg-charcoal-850 border border-charcoal-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+        </div>
+        <div>
+          <label for="comp-address" class="block text-xs font-semibold text-gray-400 mb-1.5">Address / GST / Contact Line</label>
+          <input type="text" id="comp-address" class="w-full bg-charcoal-850 border border-charcoal-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none">
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-charcoal-950/70 border-t border-charcoal-800 flex justify-end gap-2">
+        <button type="button" onclick="closeCompanyModal()" class="px-4 py-2 rounded-xl bg-charcoal-800 hover:bg-charcoal-700 text-gray-300 text-xs font-semibold transition">Cancel</button>
+        <button type="button" onclick="saveCompanySettings()" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-charcoal-950 text-xs font-bold transition">Save Header</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CONFIRMATION DIALOG MODAL ================= -->
+  <div id="confirm-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-charcoal-900 border border-charcoal-700 rounded-2xl max-w-sm w-full shadow-2xl p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="text-base font-bold text-white">Confirm Action</h3>
+          <p id="confirm-message" class="text-xs text-gray-400 mt-1 leading-relaxed">Are you sure?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" id="confirm-cancel-btn" class="px-4 py-2 rounded-xl bg-charcoal-800 hover:bg-charcoal-700 text-gray-300 text-xs font-semibold transition">Cancel</button>
+        <button type="button" id="confirm-ok-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= INTERACTIVE WEB APPLICATION ================= -->
+  <div class="no-print flex-1 flex flex-col">
+
+    <!-- Top Sticky Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-gradient-to-r from-charcoal-950 via-charcoal-900 to-charcoal-950 backdrop-blur-xl border-b border-charcoal-800/90 shadow-lg shadow-black/30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-[72px] flex items-center justify-between gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="relative w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400/25 to-amber-600/10 border border-amber-400/40 text-amber-400 flex items-center justify-center shrink-0 shadow-inner">
+            <i class="fa-solid fa-boxes-stacked text-lg"></i>
+            <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-charcoal-950"></span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-xl font-extrabold tracking-tight bg-gradient-to-r from-white via-gray-100 to-amber-200 bg-clip-text text-transparent truncate">
+                Dispatch Slip
+              </h1>
+              <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                Weighment & Challan
+              </span>
+            </div>
+            <p class="text-[11px] text-gray-400 hidden sm:block mt-0.5">Individual Bag Weighing, Size-Wise Breakdown & Instant PDF</p>
+          </div>
+        </div>
+
+        <!-- Primary Toolbar Actions -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button type="button" onclick="openCompanyModal()" title="Customize Company Print Header"
+            class="w-10 h-10 rounded-xl bg-charcoal-850/90 hover:bg-charcoal-800 border border-charcoal-700/80 hover:border-amber-500/40 text-gray-300 hover:text-amber-400 flex items-center justify-center transition shadow-sm">
+            <i class="fa-solid fa-building text-sm"></i>
+          </button>
+
+          <button type="button" onclick="downloadGitHubPwaZip()" title="Download GitHub Pages PWA ZIP with DS PNG Icons"
+            class="px-3 py-2 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/40 text-violet-300 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition shadow-sm">
+            <i class="fa-brands fa-github text-sm text-violet-300"></i>
+            <span class="hidden xl:inline">PWA ZIP</span>
+          </button>
+
+          <button type="button" onclick="openDraftsModal()"
+            class="px-3 py-2 rounded-xl bg-charcoal-850/90 hover:bg-charcoal-800 border border-charcoal-700/80 hover:border-charcoal-600 text-gray-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition shadow-sm">
+            <i class="fa-solid fa-folder-open text-amber-400"></i>
+            <span class="hidden md:inline">Drafts</span>
+            <span id="draft-count-badge" class="px-1.5 py-0.2 rounded-md bg-charcoal-950 border border-charcoal-700 font-mono text-xs text-amber-400">0</span>
+          </button>
+
+          <button type="button" onclick="saveCurrentDraft()"
+            class="px-3 py-2 rounded-xl bg-charcoal-850/90 hover:bg-charcoal-800 border border-charcoal-700/80 hover:border-emerald-500/40 text-gray-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition shadow-sm">
+            <i class="fa-solid fa-floppy-disk text-emerald-400"></i>
+            <span class="hidden sm:inline">Save</span>
+          </button>
+
+          <button type="button" onclick="copyWhatsAppSummary()"
+            class="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition shadow-sm">
+            <i class="fa-brands fa-whatsapp text-base text-emerald-400"></i>
+            <span class="hidden lg:inline">Copy</span>
+          </button>
+
+          <button type="button" onclick="sharePDF()"
+            class="px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition shadow-sm">
+            <i class="fa-solid fa-share-nodes text-sky-400"></i>
+            <span>Share PDF</span>
+          </button>
+
+          <button type="button" onclick="triggerPrint()"
+            class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-charcoal-950 text-xs sm:text-sm font-extrabold flex items-center gap-2 shadow-lg shadow-amber-500/25 transition">
+            <i class="fa-solid fa-print"></i>
+            <span class="hidden sm:inline">Print</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1">
+
+      <!-- Live KPI Summary Bar -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-charcoal-900 border border-charcoal-800 rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-gray-400 uppercase tracking-wider">Total Bags</p>
+            <p id="kpi-total-bags" class="text-2xl sm:text-3xl font-extrabold font-mono text-white mt-1">0</p>
+            <p class="text-[11px] text-gray-500 mt-0.5">Individual bags weighed</p>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center">
+            <i class="fa-solid fa-layer-group text-lg"></i>
+          </div>
+        </div>
+
+        <div class="bg-charcoal-900 border border-charcoal-800 rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-gray-400 uppercase tracking-wider">Total Weight</p>
+            <p class="text-2xl sm:text-3xl font-extrabold font-mono text-amber-400 mt-1">
+              <span id="kpi-total-weight">0.00</span> <span class="text-sm font-sans font-semibold text-gray-400">kg</span>
+            </p>
+            <p class="text-[11px] text-gray-500 mt-0.5">Net dispatch weight</p>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center">
+            <i class="fa-solid fa-weight-scale text-lg"></i>
+          </div>
+        </div>
+
+        <div class="bg-charcoal-900 border border-charcoal-800 rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-gray-400 uppercase tracking-wider">Active Sizes</p>
+            <p id="kpi-distinct-sizes" class="text-2xl sm:text-3xl font-extrabold font-mono text-white mt-1">0</p>
+            <p id="kpi-size-subtitle" class="text-[11px] text-gray-500 mt-0.5">Size sections</p>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-charcoal-800 text-gray-300 flex items-center justify-center">
+            <i class="fa-solid fa-ruler-combined text-lg"></i>
+          </div>
+        </div>
+
+        <div class="bg-charcoal-900 border border-charcoal-800 rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-gray-400 uppercase tracking-wider">Avg Wt / Bag</p>
+            <p class="text-2xl sm:text-3xl font-extrabold font-mono text-white mt-1">
+              <span id="kpi-avg-weight">0.00</span> <span class="text-sm font-sans font-semibold text-gray-400">kg</span>
+            </p>
+            <p class="text-[11px] text-gray-500 mt-0.5">Overall bag average</p>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-charcoal-800 text-gray-300 flex items-center justify-center">
+            <i class="fa-solid fa-scale-balanced text-lg"></i>
+          </div>
+        </div>
+      </section>
+
+      <!-- Dispatch Header Details Card -->
+      <section class="relative bg-gradient-to-b from-charcoal-900 to-charcoal-900/95 border border-charcoal-800 rounded-2xl overflow-hidden shadow-xl shadow-black/20">
+        <!-- Subtle Top Accent Strip -->
+        <div class="h-1 w-full bg-gradient-to-r from-amber-500 via-amber-400 to-emerald-400/70"></div>
+
+        <!-- Card Header Bar -->
+        <div class="px-4 sm:px-6 py-4 bg-charcoal-850/60 border-b border-charcoal-800/90 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-file-invoice text-sm"></i>
+            </div>
+            <div>
+              <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-white">Dispatch Slip & Party Details</h2>
+              <p class="text-[11px] text-gray-400">Filled fields appear automatically on the printed challan & PDF</p>
+            </div>
+          </div>
+
+          <button type="button" onclick="confirmClearSlip()"
+            class="text-xs text-rose-300 hover:text-white font-semibold flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 transition">
+            <i class="fa-solid fa-rotate-right"></i> New / Reset Slip
+          </button>
+        </div>
+
+        <div class="p-4 sm:p-6 space-y-5">
+          <!-- Primary Challan & Party Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4">
+            <!-- Slip / Challan No -->
+            <div class="lg:col-span-3">
+              <label for="slip-no" class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
+                <i class="fa-solid fa-hashtag text-amber-400/80 text-[10px]"></i> Slip / Challan No.
+              </label>
+              <div class="relative">
+                <input type="text" id="slip-no" oninput="syncState()" placeholder="Optional Slip No."
+                  class="w-full bg-charcoal-950/70 border border-charcoal-700/90 hover:border-charcoal-600 focus:border-amber-500 focus:bg-charcoal-950 rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold text-amber-300 placeholder:font-sans placeholder:font-normal placeholder:text-gray-500 outline-none transition">
+              </div>
+            </div>
+
+            <!-- Date -->
+            <div class="lg:col-span-3">
+              <label for="slip-date" class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
+                <i class="fa-regular fa-calendar text-amber-400/80 text-[10px]"></i> Dispatch Date
+              </label>
+              <input type="date" id="slip-date" onchange="syncState()"
+                class="w-full bg-charcoal-950/70 border border-charcoal-700/90 hover:border-charcoal-600 focus:border-amber-500 focus:bg-charcoal-950 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white outline-none transition">
+            </div>
+
+            <!-- Party / Customer Name -->
+            <div class="sm:col-span-2 lg:col-span-6">
+              <label for="party-name" class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
+                <i class="fa-solid fa-user-tie text-amber-400/80 text-[10px]"></i> Party / Customer Name
+              </label>
+              <input type="text" id="party-name" oninput="syncState()" placeholder="Enter Buyer / Party / Firm Name"
+                class="w-full bg-charcoal-950/70 border border-charcoal-700/90 hover:border-charcoal-600 focus:border-amber-500 focus:bg-charcoal-950 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white placeholder:font-normal placeholder:text-gray-500 outline-none transition">
+            </div>
+
+            <!-- Destination / Address -->
+            <div class="sm:col-span-2 lg:col-span-6">
+              <label for="party-address" class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
+                <i class="fa-solid fa-location-dot text-sky-400/80 text-[10px]"></i> Destination / Site Address
+              </label>
+              <input type="text" id="party-address" oninput="syncState()" placeholder="City, Industrial Area, or Site Address"
+                class="w-full bg-charcoal-950/70 border border-charcoal-700/90 hover:border-charcoal-600 focus:border-amber-500 focus:bg-charcoal-950 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-gray-500 outline-none transition">
+            </div>
+
+            <!-- Vehicle No -->
+            <div class="lg:col-span-3">
+              <label for="vehicle-no" class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
+                <i class="fa-solid fa-truck text-emerald-400/80 text-[10px]"></i> Vehicle / Tempo No.
+              </label>
+              <input type="text" id="vehicle-no" oninput="syncState()" placeholder="e.g. GJ-01-XX-1234"
+                class="w-full bg-charcoal-950/70 border border-charcoal-700/90 hover:border-charcoal-600 focus:border-amber-500 focus:bg-charcoal-950 rounded-xl px-3.5 py-2.5 text-sm font-mono font-semibold uppercase text-white placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:text-gray-500 outline-none transition">
+            </div>
+
+            <!-- Driver / Contact -->
+            <div class="lg:col-span-3">
+              <label for="driver-info" class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
+                <i class="fa-solid fa-phone text-emerald-400/80 text-[10px]"></i> Driver Name / Contact
+              </label>
+              <input type="text" id="driver-info" oninput="syncState()" placeholder="Name or Mobile No."
+                class="w-full bg-charcoal-950/70 border border-charcoal-700/90 hover:border-charcoal-600 focus:border-amber-500 focus:bg-charcoal-950 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-gray-500 outline-none transition">
+            </div>
+
+            <!-- General Dispatch Notes -->
+            <div class="sm:col-span-2 lg:col-span-12">
+              <label for="slip-remarks" class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
+                <i class="fa-solid fa-note-sticky text-gray-400 text-[10px]"></i> Dispatch Notes / Bundle Info
+              </label>
+              <input type="text" id="slip-remarks" oninput="syncState()" placeholder="e.g. Freight To-Pay, Gate Pass verified, Handle with care..."
+                class="w-full bg-charcoal-950/70 border border-charcoal-700/90 hover:border-charcoal-600 focus:border-amber-500 focus:bg-charcoal-950 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-gray-500 outline-none transition">
+            </div>
+          </div>
+
+          <!-- Optional Rate / Pricing Configuration Strip (No GST) -->
+          <div class="bg-charcoal-950/60 border border-charcoal-800/90 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
+                <span class="w-6 h-6 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-[11px]">
+                  <i class="fa-solid fa-indian-rupee-sign"></i>
+                </span>
+                Rate Mode:
+              </span>
+              <div class="inline-flex p-1 rounded-xl bg-charcoal-900 border border-charcoal-800">
+                <button type="button" id="rate-mode-none-btn" onclick="setRateMode('none')"
+                  class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-charcoal-950 transition">
+                  No Rates
+                </button>
+                <button type="button" id="rate-mode-size-btn" onclick="setRateMode('size')"
+                  class="px-3 py-1.5 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition">
+                  Item Wise
+                </button>
+                <button type="button" id="rate-mode-total-btn" onclick="setRateMode('total')"
+                  class="px-3 py-1.5 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition">
+                  Bulk
+                </button>
+              </div>
+            </div>
+
+            <div id="flat-rate-input-wrap" class="hidden items-center gap-2">
+              <label for="flat-rate-input" class="text-xs font-semibold text-gray-300">Bulk Rate on Total Wt:</label>
+              <div class="relative w-36">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-emerald-400 pointer-events-none">₹</span>
+                <input type="number" id="flat-rate-input" inputmode="decimal" min="0" step="0.01" oninput="syncState()" placeholder="0.00"
+                  class="w-full bg-charcoal-900 border border-charcoal-700 focus:border-emerald-500 rounded-xl pl-7 pr-9 py-2 text-sm font-mono font-bold text-emerald-400 outline-none transition">
+                <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-gray-500 pointer-events-none">/kg</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Grid: Individual Size Cards (Left 7 Cols) + Consolidated Summary (Right 5 Cols) -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+
+        <!-- Left Column: Active Slip Size Sections with Individual Bag Weight Logging -->
+        <section class="xl:col-span-7 space-y-4">
+          <div class="bg-charcoal-900 border border-charcoal-800 rounded-2xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <h2 class="text-sm font-bold uppercase tracking-wider text-gray-200 flex items-center gap-2">
+                <i class="fa-solid fa-scale-unbalanced text-amber-400"></i> Slip Items & Bag Weights
+              </h2>
+              <span id="active-items-pill" class="px-2 py-0.5 rounded-md bg-charcoal-800 border border-charcoal-700 text-xs font-mono font-semibold text-amber-400">
+                0 Items
+              </span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-expand-all" onclick="toggleAllCollapse(false)" class="hidden text-xs text-gray-400 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-charcoal-800 transition">Expand All</button>
+              <button type="button" id="btn-collapse-all" onclick="toggleAllCollapse(true)" class="hidden text-xs text-gray-400 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-charcoal-800 transition">Collapse All</button>
+              <button type="button" onclick="openAddItemModal()"
+                class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-charcoal-950 text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-lg shadow-amber-500/20 transition">
+                <i class="fa-solid fa-plus"></i> Add Item
+              </button>
+            </div>
+          </div>
+
+          <div id="size-sections-container" class="space-y-4">
+            <!-- Active slip size cards rendered dynamically -->
+          </div>
+        </section>
+
+        <!-- Right Column: Consolidated Dispatch Summary Table & Print Controls -->
+        <aside class="xl:col-span-5 bg-charcoal-900 border border-charcoal-800 rounded-2xl p-4 sm:p-6 sticky top-20 space-y-5">
+          <div class="flex items-center justify-between pb-3 border-b border-charcoal-800">
+            <div>
+              <h2 class="text-sm font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
+                <i class="fa-solid fa-table"></i> Consolidated Summary
+              </h2>
+              <p class="text-xs text-gray-400 mt-0.5">Shows only items added to this slip</p>
+            </div>
+            <span id="summary-badge" class="px-2.5 py-1 rounded-lg bg-charcoal-850 border border-charcoal-700 text-xs font-mono font-semibold text-gray-300">
+              0 Sizes
+            </span>
+          </div>
+
+          <!-- Summary Table (No Remark Column; Rate & Amount shown only if rates added) -->
+          <div class="overflow-x-auto -mx-4 sm:mx-0">
+            <div class="inline-block min-w-full align-middle px-4 sm:px-0">
+              <table class="min-w-full text-sm">
+                <thead id="summary-thead">
+                  <tr class="text-[11px] font-bold uppercase tracking-wider text-gray-400 border-b border-charcoal-800">
+                    <th class="py-2.5 px-2 text-center w-10">Sr.</th>
+                    <th class="py-2.5 px-2 text-left">Bag Size</th>
+                    <th class="py-2.5 px-2 text-right">Bags</th>
+                    <th class="py-2.5 px-2 text-right">Avg (kg)</th>
+                    <th class="py-2.5 px-2 text-right">Total (kg)</th>
+                  </tr>
+                </thead>
+                <tbody id="summary-tbody" class="divide-y divide-charcoal-800/70">
+                  <!-- Populated dynamically -->
+                </tbody>
+                <tfoot id="summary-tfoot">
+                  <tr class="border-t-2 border-charcoal-700 font-bold text-white bg-charcoal-950/50">
+                    <td colspan="2" class="py-3 px-2 text-left text-xs uppercase tracking-wider text-gray-300">Grand Total</td>
+                    <td id="summary-total-bags" class="py-3 px-2 text-right font-mono text-white">0</td>
+                    <td id="summary-avg-wt" class="py-3 px-2 text-right font-mono text-xs text-gray-400">0.00</td>
+                    <td id="summary-total-weight" class="py-3 px-2 text-right font-mono text-amber-400">0.00 kg</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Print Layout Mode Selector -->
+          <div class="pt-4 border-t border-charcoal-800 space-y-2.5">
+            <label for="print-mode-select" class="block text-xs font-bold uppercase tracking-wider text-gray-400">
+              Print / PDF Layout Mode
+            </label>
+            <select id="print-mode-select" onchange="syncState()"
+              class="w-full bg-charcoal-850 border border-charcoal-700 focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-white outline-none transition">
+              <option value="full">Summary + Individual Bag Weights</option>
+              <option value="summary">Summary Table Only</option>
+            </select>
+          </div>
+
+          <!-- Export & Print Actions -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+            <button type="button" onclick="exportCSV()" class="py-2.5 px-2.5 rounded-xl bg-charcoal-850 hover:bg-charcoal-800 border border-charcoal-700 text-emerald-400 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <i class="fa-solid fa-file-excel"></i> Excel
+            </button>
+            <button type="button" onclick="copyWhatsAppSummary()" class="py-2.5 px-2.5 rounded-xl bg-charcoal-850 hover:bg-charcoal-800 border border-charcoal-700 text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <i class="fa-brands fa-whatsapp text-sm"></i> Copy
+            </button>
+            <button type="button" onclick="sharePDF()" class="py-2.5 px-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <i class="fa-solid fa-file-pdf text-sky-400"></i> Share PDF
+            </button>
+            <button type="button" onclick="triggerPrint()" class="py-2.5 px-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-charcoal-950 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+              <i class="fa-solid fa-print"></i> Print
+            </button>
+          </div>
+        </aside>
+
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 text-center sm:text-left flex flex-col sm:flex-row items-center justify-between text-xs text-gray-500 border-t border-charcoal-800/60">
+      <span>Auto-saves working dispatch sheet locally in your browser.</span>
+      <span class="mt-1 sm:mt-0">Press <kbd class="px-1.5 py-0.5 rounded bg-charcoal-800 text-gray-300 font-mono">Enter</kbd> after typing each bag weight for rapid scale entry.</span>
+    </footer>
+  </div>
+
+
+  <!-- ================= PRINT-ONLY FORMAL A4 DISPATCH SLIP ================= -->
+  <div id="print-slip-container" class="hidden print-only bg-white text-black">
+    <div class="border-2 border-black p-5">
+
+      <!-- Top Company & Document Title Header -->
+      <div class="flex justify-between items-start border-b-2 border-black pb-3 mb-3">
+        <div id="print-comp-block" class="hidden">
+          <h1 id="print-comp-name" class="text-xl font-extrabold uppercase tracking-wide text-black"></h1>
+          <p id="print-comp-tagline" class="text-xs font-medium text-gray-800 mt-0.5"></p>
+          <p id="print-comp-address" class="text-[11px] text-gray-700 mt-0.5"></p>
+        </div>
+        <div id="print-badge-block" class="text-right ml-auto">
+          <div class="inline-block border-2 border-black px-3 py-1 font-extrabold text-sm uppercase tracking-wider">
+            DISPATCH SLIP
+          </div>
+          <p class="text-[11px] text-gray-700 mt-1">Original / Gate Copy</p>
+        </div>
+      </div>
+
+      <!-- Dispatch Metadata Grid (Date always shown; other fields shown ONLY if entered) -->
+      <div id="print-meta-grid" class="grid grid-cols-2 gap-4 border-b border-black pb-3 mb-4 text-xs">
+        <div id="print-meta-left" class="space-y-1.5">
+          <div id="print-party-row" class="hidden">
+            <span class="font-bold w-28 shrink-0">Party / Buyer:</span>
+            <span id="print-party-name" class="font-bold uppercase"></span>
+          </div>
+          <div id="print-address-row" class="hidden">
+            <span class="font-bold w-28 shrink-0">Destination:</span>
+            <span id="print-party-address"></span>
+          </div>
+          <div id="print-remarks-row" class="hidden">
+            <span class="font-bold w-28 shrink-0">Notes:</span>
+            <span id="print-remarks"></span>
+          </div>
+        </div>
+
+        <div id="print-meta-right" class="space-y-1.5 border-l border-gray-400 pl-4">
+          <div id="print-slip-no-row" class="hidden">
+            <span class="font-bold w-28 shrink-0">Slip / Challan No:</span>
+            <span id="print-slip-no" class="font-mono font-bold"></span>
+          </div>
+          <div class="flex">
+            <span class="font-bold w-28 shrink-0">Dispatch Date:</span>
+            <span id="print-slip-date" class="font-semibold">—</span>
+          </div>
+          <div id="print-vehicle-row" class="hidden">
+            <span class="font-bold w-28 shrink-0">Vehicle No:</span>
+            <span id="print-vehicle-no" class="font-mono font-semibold uppercase"></span>
+          </div>
+          <div id="print-driver-row" class="hidden">
+            <span class="font-bold w-28 shrink-0">Driver / Contact:</span>
+            <span id="print-driver-info"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 1: Size-Wise Consolidated Dispatch Table (NO REMARK COLUMN; Rate & Amount shown only if entered) -->
+      <div class="mb-5">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider mb-1.5">1. Size-Wise Dispatch Summary</h3>
+        <table class="w-full border border-black text-xs">
+          <thead id="print-summary-thead">
+            <tr class="bg-gray-100 border-b border-black font-bold uppercase">
+              <th class="border-r border-black py-1.5 px-2 text-center w-14">Sr. No.</th>
+              <th class="border-r border-black py-1.5 px-3 text-left">Bag Size</th>
+              <th class="border-r border-black py-1.5 px-3 text-right w-28">Bag Count</th>
+              <th class="border-r border-black py-1.5 px-3 text-right w-32">Avg Wt/Bag (kg)</th>
+              <th class="py-1.5 px-3 text-right w-36">Total Weight (kg)</th>
+            </tr>
+          </thead>
+          <tbody id="print-summary-tbody">
+            <!-- Populated dynamically -->
+          </tbody>
+          <tfoot id="print-summary-tfoot">
+            <tr class="border-t-2 border-black bg-gray-100 font-extrabold text-xs">
+              <td colspan="2" class="border-r border-black py-2 px-3 text-right uppercase">Grand Total (<span id="print-size-count">0</span> Sizes)</td>
+              <td id="print-grand-bags" class="border-r border-black py-2 px-3 text-right font-mono text-sm">0</td>
+              <td id="print-grand-avg" class="border-r border-black py-2 px-3 text-right font-mono">0.00</td>
+              <td id="print-grand-weight" class="py-2 px-3 text-right font-mono text-sm">0.00 kg</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <!-- Section 2: Individual Bag Weight Sheet Annexure (Shown when mode === 'full') -->
+      <div id="print-annexure-section" class="mb-6">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider mb-2">2. Individual Bag Weight Sheet (Size-Wise Vertical Breakdown)</h3>
+        <div id="print-annexure-container" class="space-y-4">
+          <!-- Populated dynamically with vertical columns per size -->
+        </div>
+      </div>
+
+      <!-- Formal Signature Blocks -->
+      <div class="grid grid-cols-3 gap-6 pt-12 mt-6 border-t border-black text-xs break-inside-avoid">
+        <div class="text-center">
+          <div class="h-12"></div>
+          <div class="border-t border-black pt-1 font-bold">Prepared By</div>
+          <div class="text-[10px] text-gray-600">Dispatch Clerk / Store</div>
+        </div>
+        <div class="text-center">
+          <div class="h-12"></div>
+          <div class="border-t border-black pt-1 font-bold">Checked / Weighed By</div>
+          <div class="text-[10px] text-gray-600">QC / Scale Supervisor</div>
+        </div>
+        <div class="text-center">
+          <div class="h-12"></div>
+          <div class="border-t border-black pt-1 font-bold">Receiver's Sign & Stamp</div>
+          <div class="text-[10px] text-gray-600">Received Goods in Good Condition</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ================= APPLICATION JAVASCRIPT ================= -->
+  <script>
+    // Storage Keys
+    const STORAGE_CURRENT_KEY = 'bag_dispatch_ind_current_v4';
+    const STORAGE_DRAFTS_KEY = 'bag_dispatch_ind_drafts_v3';
+    const STORAGE_DRAFT_RETENTION_KEY = 'bag_dispatch_draft_retention_days_v1';
+    const STORAGE_COMPANY_KEY = 'bag_dispatch_company_v1';
+    const STORAGE_CATALOG_KEY = 'bag_dispatch_size_catalog_v1';
+
+    // Default Pre-Existing Bag Sizes Catalog
+    const DEFAULT_BAG_SIZES = ['19x21', '25x30', '29x39', '30x50', '40x50', '17x19'];
+
+    // Persistent Pre-Existing Size Catalog
+    let sizeCatalog = [...DEFAULT_BAG_SIZES];
+
+    // Modal Selection State
+    let selectedCatalogSizes = new Set();
+
+    // Default Company Info (Empty by default; shown ONLY if user enters details)
+    let companyInfo = {
+      name: '',
+      tagline: '',
+      address: ''
+    };
+
+    // Application State (Starts with ZERO items added by default)
+    var dispatchState = window.dispatchState || {
+      slipNo: '',
+      date: '',
+      partyName: '',
+      partyAddress: '',
+      vehicleNo: '',
+      driverInfo: '',
+      remarks: '',
+      rateMode: 'none', // 'none', 'size' (Item Wise), or 'total' (Bulk)
+      flatRate: '',
+      printMode: 'full',
+      sizeGroups: []
+    };
+
+    // Bulk Modal Active Target
+    let activeBulkGroupId = null;
+    let activeBulkTab = 'repeat';
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Math.random().toString(36).substring(2, 8)}${Date.now().toString(36).slice(-4)}`;
+    }
+
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatReadableDate(isoStr) {
+      if (!isoStr) return '—';
+      const parts = isoStr.split('-');
+      if (parts.length !== 3) return isoStr;
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const mIdx = parseInt(parts[1], 10) - 1;
+      return `${parts[2]}-${months[mIdx] || parts[1]}-${parts[0]}`;
+    }
+
+    function formatNumber(num) {
+      return Number(num || 0).toLocaleString('en-IN');
+    }
+
+    function formatWeight(kg) {
+      const val = Number(kg || 0);
+      const fixed3 = val.toFixed(3);
+      return fixed3.endsWith('0') ? val.toFixed(2) : fixed3;
+    }
+
+    function formatCurrency(amt) {
+      return Number(amt || 0).toLocaleString('en-IN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Load & Save Pre-Existing Size Catalog
+    function loadSizeCatalog() {
+      try {
+        const saved = localStorage.getItem(STORAGE_CATALOG_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            sizeCatalog = parsed;
+            return;
+          }
+        }
+      } catch (e) {}
+      sizeCatalog = [...DEFAULT_BAG_SIZES];
+    }
+
+    function saveSizeCatalog() {
+      try {
+        localStorage.setItem(STORAGE_CATALOG_KEY, JSON.stringify(sizeCatalog));
+      } catch (e) {}
+    }
+
+    // Company Header Settings Load / Save / Modal
+    function loadCompanySettings() {
+      try {
+        const saved = localStorage.getItem(STORAGE_COMPANY_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          companyInfo = {
+            name: parsed.name || '',
+            tagline: parsed.tagline || '',
+            address: parsed.address || ''
+          };
+        }
+      } catch (e) {}
+      applyCompanyHeaderToPrint();
+    }
+
+    function hasCompanyHeader() {
+      return Boolean(
+        (companyInfo.name || '').trim() ||
+        (companyInfo.tagline || '').trim() ||
+        (companyInfo.address || '').trim()
+      );
+    }
+
+    function applyCompanyHeaderToPrint() {
+      const compBlock = document.getElementById('print-comp-block');
+      const badgeBlock = document.getElementById('print-badge-block');
+      const nameEl = document.getElementById('print-comp-name');
+      const tagEl = document.getElementById('print-comp-tagline');
+      const addrEl = document.getElementById('print-comp-address');
+
+      const cName = (companyInfo.name || '').trim();
+      const cTag = (companyInfo.tagline || '').trim();
+      const cAddr = (companyInfo.address || '').trim();
+
+      if (cName || cTag || cAddr) {
+        if (compBlock) {
+          compBlock.classList.remove('hidden');
+        }
+        if (badgeBlock) {
+          badgeBlock.className = 'text-right shrink-0';
+        }
+        if (nameEl) {
+          nameEl.textContent = cName;
+          nameEl.style.display = cName ? 'block' : 'none';
+        }
+        if (tagEl) {
+          tagEl.textContent = cTag;
+          tagEl.style.display = cTag ? 'block' : 'none';
+        }
+        if (addrEl) {
+          addrEl.textContent = cAddr;
+          addrEl.style.display = cAddr ? 'block' : 'none';
+        }
+      } else {
+        if (compBlock) {
+          compBlock.classList.add('hidden');
+        }
+        if (badgeBlock) {
+          badgeBlock.className = 'w-full flex items-center justify-between';
+        }
+      }
+    }
+
+    function openCompanyModal() {
+      document.getElementById('comp-name').value = companyInfo.name || '';
+      document.getElementById('comp-tagline').value = companyInfo.tagline || '';
+      document.getElementById('comp-address').value = companyInfo.address || '';
+      const modal = document.getElementById('company-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCompanyModal() {
+      const modal = document.getElementById('company-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveCompanySettings() {
+      companyInfo.name = document.getElementById('comp-name').value.trim();
+      companyInfo.tagline = document.getElementById('comp-tagline').value.trim();
+      companyInfo.address = document.getElementById('comp-address').value.trim();
+      try {
+        localStorage.setItem(STORAGE_COMPANY_KEY, JSON.stringify(companyInfo));
+      } catch (e) {}
+      applyCompanyHeaderToPrint();
+      closeCompanyModal();
+      showToast(hasCompanyHeader() ? 'Company print header updated!' : 'Company print header cleared.', 'success');
+    }
+
+    // Initialize Application
+    window.addEventListener('DOMContentLoaded', () => {
+      initLivePwaSupport();
+      loadCompanySettings();
+      loadSizeCatalog();
+      loadWorkingState();
+      purgeExpiredDrafts(true);
+      updateDraftBadge();
+
+      const bulkPasteEl = document.getElementById('bulk-paste-text');
+      if (bulkPasteEl) {
+        bulkPasteEl.addEventListener('input', () => {
+          const parsed = parseWeightsFromText(bulkPasteEl.value);
+          document.getElementById('bulk-paste-preview').textContent = `${parsed.length} valid weight${parsed.length === 1 ? '' : 's'} detected`;
+        });
+      }
+    });
+
+    // Generate "DS" App Icon PNG Data URL / Blob via HTML5 Canvas
+    function renderDsIconCanvas(size, maskable = false) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // Background Gradient
+      const bgGrad = ctx.createLinearGradient(0, 0, size, size);
+      bgGrad.addColorStop(0, '#171b26');
+      bgGrad.addColorStop(1, '#0a0c10');
+
+      const radius = maskable ? 0 : Math.round(size * 0.22);
+      ctx.beginPath();
+      if (radius > 0 && ctx.roundRect) {
+        ctx.roundRect(0, 0, size, size, radius);
+      } else {
+        ctx.rect(0, 0, size, size);
+      }
+      ctx.fillStyle = bgGrad;
+      ctx.fill();
+
+      // Subtle Inner Border Frame
+      const pad = Math.round(size * (maskable ? 0.14 : 0.08));
+      const innerSize = size - pad * 2;
+      const innerRadius = Math.round(size * 0.16);
+      ctx.beginPath();
+      if (ctx.roundRect) {
+        ctx.roundRect(pad, pad, innerSize, innerSize, innerRadius);
+      } else {
+        ctx.rect(pad, pad, innerSize, innerSize);
+      }
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.10)';
+      ctx.fill();
+      ctx.lineWidth = Math.max(2, Math.round(size * 0.018));
+      ctx.strokeStyle = '#f59e0b';
+      ctx.stroke();
+
+      // Bold "DS" Monogram
+      const fontSize = Math.round(size * (maskable ? 0.36 : 0.42));
+      ctx.font = `800 ${fontSize}px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const textGrad = ctx.createLinearGradient(0, size * 0.25, 0, size * 0.78);
+      textGrad.addColorStop(0, '#fde68a');
+      textGrad.addColorStop(0.5, '#fbbf24');
+      textGrad.addColorStop(1, '#d97706');
+      ctx.fillStyle = textGrad;
+      ctx.fillText('DS', size / 2, size * 0.48);
+
+      // Subtle Subtitle Bar
+      const subFontSize = Math.round(size * 0.075);
+      ctx.font = `700 ${subFontSize}px Inter, -apple-system, BlinkMacSystemFont, sans-serif`;
+      ctx.fillStyle = '#9ca3af';
+      ctx.fillText('DISPATCH', size / 2, size * 0.75);
+
+      return canvas;
+    }
+
+    function canvasToPngUint8Array(canvas) {
+      const dataUrl = canvas.toDataURL('image/png');
+      const base64 = dataUrl.split(',')[1];
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes;
+    }
+
+    // Register Service Worker & Fallback Inline Manifest for Standalone/Local Previews
+    function initLivePwaSupport() {
+      if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        return;
+      }
+      try {
+        const icon192Url = renderDsIconCanvas(192, false).toDataURL('image/png');
+        const icon512Url = renderDsIconCanvas(512, false).toDataURL('image/png');
+        const appleIcon = document.getElementById('pwa-apple-icon');
+        if (appleIcon) appleIcon.href = icon192Url;
+
+        const manifestObj = {
+          name: 'Dispatch Slip',
+          short_name: 'Dispatch Slip',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#0a0c10',
+          theme_color: '#0a0c10',
+          icons: [
+            { src: icon192Url, sizes: '192x192', type: 'image/png' },
+            { src: icon512Url, sizes: '512x512', type: 'image/png' }
+          ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestLink = document.getElementById('pwa-manifest-link');
+        if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
+      } catch (e) {}
+    }
+
+    // Generate & Download Complete GitHub Pages PWA ZIP Package (index.html, manifest.json, sw.js, icon-192.png, icon-512.png, icon-maskable-512.png, README.md)
+    async function downloadGitHubPwaZip() {
+      if (!window.JSZip) {
+        showToast('ZIP generator is still loading. Please try again in a moment.', 'error');
+        return;
+      }
+
+      try {
+        showToast('Generating GitHub PWA ZIP with DS PNG icons...', 'info');
+        const zip = new JSZip();
+
+        // 1. Render "DS" PNG Icons synchronously via Uint8Array (reliable in all browsers/iframes)
+        const png192 = canvasToPngUint8Array(renderDsIconCanvas(192, false));
+        const png512 = canvasToPngUint8Array(renderDsIconCanvas(512, false));
+        const pngMaskable512 = canvasToPngUint8Array(renderDsIconCanvas(512, true));
+
+        zip.file('icon-192.png', png192, { binary: true });
+        zip.file('icon-512.png', png512, { binary: true });
+        zip.file('icon-maskable-512.png', pngMaskable512, { binary: true });
+
+        // 2. manifest.json configured for GitHub Pages relative paths
+        const manifestJson = {
+          name: 'Dispatch Slip',
+          short_name: 'Dispatch Slip',
+          description: 'Individual Bag Weighing, Size-Wise Breakdown & Instant A4 PDF Dispatch Slip',
+          start_url: './index.html',
+          scope: './',
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#0a0c10',
+          theme_color: '#0a0c10',
+          icons: [
+            {
+              src: './icon-192.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any'
+            },
+            {
+              src: './icon-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any'
+            },
+            {
+              src: './icon-maskable-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable'
+            }
+          ]
+        };
+        zip.file('manifest.json', JSON.stringify(manifestJson, null, 2));
+
+        // 3. Offline Service Worker (sw.js)
+        const swContent = `const CACHE_NAME = 'dispatch-slip-pwa-v1';
+const CORE_ASSETS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-maskable-512.png'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+      )
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      if (cached) return cached;
+      return fetch(event.request)
+        .then((response) => {
+          if (!response || response.status !== 200) return response;
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          return response;
+        })
+        .catch(() => caches.match('./index.html'));
+    })
+  );
+});
+`;
+        zip.file('sw.js', swContent);
+
+        // 4. Clean Static index.html pointing directly to ./manifest.json & ./icon-192.png
+        const clonedDoc = document.documentElement.cloneNode(true);
+        const cloneManifest = clonedDoc.querySelector('#pwa-manifest-link');
+        if (cloneManifest) cloneManifest.setAttribute('href', './manifest.json');
+        const cloneAppleIcon = clonedDoc.querySelector('#pwa-apple-icon');
+        if (cloneAppleIcon) cloneAppleIcon.setAttribute('href', './icon-192.png');
+
+        // Clear transient dynamic containers in cloned HTML so initial load is clean
+        const toastEl = clonedDoc.querySelector('#toast-container');
+        if (toastEl) toastEl.innerHTML = '';
+
+        const indexHtml = '<!DOCTYPE html>\n' + clonedDoc.outerHTML;
+        zip.file('index.html', indexHtml);
+
+        // 5. GitHub Pages Setup Instructions (README.md)
+        const readmeMd = `# Dispatch Slip PWA (DS)
+
+Ready-to-deploy Progressive Web App package for GitHub Pages.
+
+## Included Files
+- \`index.html\` — Main Dispatch Slip & Individual Bag Weight Sheet web app
+- \`manifest.json\` — PWA Web App Manifest configured with relative paths for GitHub Pages
+- \`sw.js\` — Offline Service Worker for caching app assets
+- \`icon-192.png\` — 192×192 PNG app icon with **DS** monogram
+- \`icon-512.png\` — 512×512 PNG app icon with **DS** monogram
+- \`icon-maskable-512.png\` — 512×512 Adaptive/Maskable PNG icon for Android
+
+## How to Deploy on GitHub Pages
+1. Create a new repository on GitHub (e.g., \`dispatch-slip\`).
+2. Upload all extracted files from this ZIP directly to the root of the repository.
+3. Go to **Settings → Pages → Build and deployment**.
+4. Under **Source**, choose **Deploy from a branch**, select \`main\` and \`/ (root)\`, and click **Save**.
+5. Open your GitHub Pages URL on Android (Chrome) or iOS (Safari) and tap **Add to Home Screen / Install App**.
+`;
+        zip.file('README.md', readmeMd);
+
+        // Generate & Download ZIP
+        const zipBlob = await zip.generateAsync({ type: 'blob' });
+        const url = URL.createObjectURL(zipBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'dispatch-slip-github-pwa.zip';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        showToast('Downloaded dispatch-slip-github-pwa.zip with manifest, sw.js & DS icons!', 'success');
+      } catch (err) {
+        console.error('PWA ZIP Error:', err);
+        showToast('Failed to generate PWA ZIP: ' + (err && err.message ? err.message : 'Unknown error'), 'error');
+      }
+    }
+
+    // Load & Save Working State
+    function loadWorkingState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_CURRENT_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            dispatchState = {
+              slipNo: parsed.slipNo || '',
+              date: parsed.date || getTodayISO(),
+              partyName: parsed.partyName || '',
+              partyAddress: parsed.partyAddress || '',
+              vehicleNo: parsed.vehicleNo || '',
+              driverInfo: parsed.driverInfo || '',
+              remarks: parsed.remarks || '',
+              rateMode: ['none', 'size', 'total'].includes(parsed.rateMode) ? parsed.rateMode : 'none',
+              flatRate: parsed.flatRate || '',
+              printMode: parsed.printMode || 'full',
+              sizeGroups: Array.isArray(parsed.sizeGroups) ? parsed.sizeGroups : []
+            };
+            populateHeaderInputs();
+            renderAll();
+            return;
+          }
+        }
+      } catch (e) {}
+
+      dispatchState.date = getTodayISO();
+      dispatchState.rateMode = 'none';
+      populateHeaderInputs();
+      renderAll();
+    }
+
+    function saveWorkingState() {
+      try {
+        localStorage.setItem(STORAGE_CURRENT_KEY, JSON.stringify(dispatchState));
+      } catch (e) {}
+    }
+
+    function populateHeaderInputs() {
+      document.getElementById('slip-no').value = dispatchState.slipNo || '';
+      document.getElementById('slip-date').value = dispatchState.date || getTodayISO();
+      document.getElementById('party-name').value = dispatchState.partyName || '';
+      document.getElementById('party-address').value = dispatchState.partyAddress || '';
+      document.getElementById('vehicle-no').value = dispatchState.vehicleNo || '';
+      document.getElementById('driver-info').value = dispatchState.driverInfo || '';
+      document.getElementById('slip-remarks').value = dispatchState.remarks || '';
+      document.getElementById('flat-rate-input').value = dispatchState.flatRate || '';
+      document.getElementById('print-mode-select').value = dispatchState.printMode || 'full';
+      updateRateModeUI(dispatchState.rateMode || 'none');
+    }
+
+    function syncState() {
+      dispatchState.slipNo = document.getElementById('slip-no').value;
+      dispatchState.date = document.getElementById('slip-date').value;
+      dispatchState.partyName = document.getElementById('party-name').value;
+      dispatchState.partyAddress = document.getElementById('party-address').value;
+      dispatchState.vehicleNo = document.getElementById('vehicle-no').value;
+      dispatchState.driverInfo = document.getElementById('driver-info').value;
+      dispatchState.remarks = document.getElementById('slip-remarks').value;
+      dispatchState.flatRate = document.getElementById('flat-rate-input').value;
+      dispatchState.printMode = document.getElementById('print-mode-select').value;
+      saveWorkingState();
+      recalculateAndRenderSummaries();
+    }
+
+    // Rate Mode Tabs (No Rates, Item Wise, Bulk)
+    function updateRateModeUI(mode) {
+      const btnNone = document.getElementById('rate-mode-none-btn');
+      const btnSize = document.getElementById('rate-mode-size-btn');
+      const btnTotal = document.getElementById('rate-mode-total-btn');
+      const flatWrap = document.getElementById('flat-rate-input-wrap');
+
+      const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-charcoal-950 transition';
+      const inactiveCls = 'px-3 py-1.5 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition';
+
+      if (btnNone) btnNone.className = mode === 'none' ? activeCls : inactiveCls;
+      if (btnSize) btnSize.className = mode === 'size' ? activeCls : inactiveCls;
+      if (btnTotal) btnTotal.className = mode === 'total' ? activeCls : inactiveCls;
+
+      if (flatWrap) {
+        if (mode === 'total') {
+          flatWrap.classList.remove('hidden');
+          flatWrap.classList.add('flex');
+        } else {
+          flatWrap.classList.add('hidden');
+          flatWrap.classList.remove('flex');
+        }
+      }
+    }
+
+    function setRateMode(mode) {
+      dispatchState.rateMode = ['none', 'size', 'total'].includes(mode) ? mode : 'none';
+      updateRateModeUI(dispatchState.rateMode);
+      saveWorkingState();
+      renderAll();
+    }
+
+    // Add Item Dialog Modal Functions
+    function openAddItemModal() {
+      selectedCatalogSizes.clear();
+      document.getElementById('modal-custom-size').value = '';
+      document.getElementById('modal-custom-note').value = '';
+      renderCatalogGrid();
+      updateModalSelectedCount();
+      const modal = document.getElementById('add-item-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAddItemModal() {
+      const modal = document.getElementById('add-item-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderCatalogGrid() {
+      const grid = document.getElementById('catalog-grid');
+      if (!grid) return;
+
+      const activeSizesInSlip = new Set(
+        dispatchState.sizeGroups.map(g => (g.size || '').trim().toLowerCase())
+      );
+
+      grid.innerHTML = '';
+      sizeCatalog.forEach(sz => {
+        const isSelected = selectedCatalogSizes.has(sz);
+        const alreadyInSlip = activeSizesInSlip.has(sz.toLowerCase());
+
+        const itemDiv = document.createElement('div');
+        itemDiv.className = `relative rounded-xl border p-3 cursor-pointer select-none transition flex items-center justify-between gap-2 ${
+          isSelected
+            ? 'bg-amber-500/15 border-amber-500 text-white'
+            : 'bg-charcoal-850 border-charcoal-700/80 hover:border-charcoal-600 text-gray-200'
+        }`;
+        itemDiv.onclick = () => toggleCatalogSize(sz);
+
+        itemDiv.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
+              isSelected
+                ? 'bg-amber-500 border-amber-500 text-charcoal-950'
+                : 'border-charcoal-600 bg-charcoal-900'
+            }">
+              ${isSelected ? '<i class="fa-solid fa-check text-[11px]"></i>' : ''}
+            </div>
+            <div class="min-w-0">
+              <div class="font-mono font-extrabold text-sm truncate">${escapeHtml(sz)}</div>
+              ${alreadyInSlip ? '<div class="text-[10px] text-emerald-400 font-semibold">In Slip</div>' : ''}
+            </div>
+          </div>
+          <button type="button" onclick="event.stopPropagation(); removeSizeFromCatalog('${escapeHtml(sz)}')" title="Delete from pre-existing list"
+            class="w-6 h-6 rounded-lg text-gray-500 hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center shrink-0 transition">
+            <i class="fa-solid fa-xmark text-xs"></i>
+          </button>
+        `;
+        grid.appendChild(itemDiv);
+      });
+    }
+
+    function toggleCatalogSize(sz) {
+      if (selectedCatalogSizes.has(sz)) {
+        selectedCatalogSizes.delete(sz);
+      } else {
+        selectedCatalogSizes.add(sz);
+      }
+      renderCatalogGrid();
+      updateModalSelectedCount();
+    }
+
+    function selectAllCatalogSizes() {
+      sizeCatalog.forEach(sz => selectedCatalogSizes.add(sz));
+      renderCatalogGrid();
+      updateModalSelectedCount();
+    }
+
+    function clearCatalogSelection() {
+      selectedCatalogSizes.clear();
+      renderCatalogGrid();
+      updateModalSelectedCount();
+    }
+
+    function updateModalSelectedCount() {
+      const el = document.getElementById('modal-selected-count');
+      if (el) {
+        const n = selectedCatalogSizes.size;
+        el.textContent = `${n} size${n === 1 ? '' : 's'} selected`;
+      }
+    }
+
+    function addSelectedCatalogSizesToSlip() {
+      if (selectedCatalogSizes.size === 0) {
+        showToast('Select at least one size from the list or add a custom size.', 'error');
+        return;
+      }
+
+      let firstNewGroupId = null;
+      selectedCatalogSizes.forEach(sz => {
+        const grp = createSizeGroupObject(sz);
+        if (!firstNewGroupId) firstNewGroupId = grp.id;
+        dispatchState.sizeGroups.push(grp);
+      });
+
+      const addedCount = selectedCatalogSizes.size;
+      selectedCatalogSizes.clear();
+      saveWorkingState();
+      renderAll();
+      closeAddItemModal();
+      showToast(`Added ${addedCount} item${addedCount === 1 ? '' : 's'} to dispatch slip`, 'success');
+
+      if (firstNewGroupId) {
+        setTimeout(() => {
+          const input = document.getElementById(`bag-input-${firstNewGroupId}`);
+          if (input) input.focus();
+        }, 40);
+      }
+    }
+
+    function addCustomSizeFromModal() {
+      const sizeInput = document.getElementById('modal-custom-size');
+      const noteInput = document.getElementById('modal-custom-note');
+      const saveToCatalogChk = document.getElementById('modal-save-to-catalog');
+
+      const rawSize = (sizeInput.value || '').trim();
+      const rawNote = (noteInput.value || '').trim();
+
+      if (!rawSize) {
+        showToast('Enter a custom bag size (e.g. 22x28).', 'error');
+        sizeInput.focus();
+        return;
+      }
+
+      if (saveToCatalogChk && saveToCatalogChk.checked) {
+        const exists = sizeCatalog.some(s => s.toLowerCase() === rawSize.toLowerCase());
+        if (!exists) {
+          sizeCatalog.push(rawSize);
+          saveSizeCatalog();
+        }
+      }
+
+      closeAddItemModal();
+      addSizeSection(rawSize, rawNote, true);
+    }
+
+    function removeSizeFromCatalog(sz) {
+      sizeCatalog = sizeCatalog.filter(item => item !== sz);
+      selectedCatalogSizes.delete(sz);
+      saveSizeCatalog();
+      renderCatalogGrid();
+      updateModalSelectedCount();
+      showToast(`Removed "${sz}" from pre-existing list`, 'info');
+    }
+
+    function confirmResetCatalog() {
+      showConfirmDialog(
+        'Reset Pre-Existing Size List?',
+        'This will restore the pre-existing list back to the default 6 sizes (19x21, 25x30, 29x39, 30x50, 40x50, 17x19).',
+        () => {
+          sizeCatalog = [...DEFAULT_BAG_SIZES];
+          selectedCatalogSizes.clear();
+          saveSizeCatalog();
+          renderCatalogGrid();
+          updateModalSelectedCount();
+          showToast('Pre-existing size list reset to defaults.', 'success');
+        }
+      );
+    }
+
+    function createSizeGroupObject(sizeLabel, note = '') {
+      return {
+        id: uid('grp'),
+        size: String(sizeLabel || '').trim(),
+        note: String(note || '').trim(),
+        rate: '',
+        collapsed: false,
+        bags: []
+      };
+    }
+
+    // Size Group Management (Add, Delete, Reorder, Rename, Collapse)
+    function addSizeSection(sizeLabel, note = '', focusWeightInput = true) {
+      const cleanSize = String(sizeLabel || '').trim();
+      if (!cleanSize) return;
+
+      const newGroup = createSizeGroupObject(cleanSize, note);
+      dispatchState.sizeGroups.push(newGroup);
+      saveWorkingState();
+      renderAll();
+      showToast(`Added "${cleanSize}" to slip`, 'success');
+
+      if (focusWeightInput) {
+        setTimeout(() => {
+          const input = document.getElementById(`bag-input-${newGroup.id}`);
+          if (input) {
+            input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            input.focus();
+          }
+        }, 40);
+      }
+    }
+
+    function renameSizeSection(groupId, newSize) {
+      const grp = dispatchState.sizeGroups.find(g => g.id === groupId);
+      if (!grp) return;
+      grp.size = newSize;
+      saveWorkingState();
+      recalculateAndRenderSummaries();
+    }
+
+    function updateSizeSectionRate(groupId, rawRate) {
+      const grp = dispatchState.sizeGroups.find(g => g.id === groupId);
+      if (!grp) return;
+      grp.rate = rawRate;
+      saveWorkingState();
+      updateGroupCardHeaderStats(groupId);
+      recalculateAndRenderSummaries();
+    }
+
+    function deleteSizeSection(groupId) {
+      const grp = dispatchState.sizeGroups.find(g => g.id === groupId);
+      if (!grp) return;
+
+      const doDelete = () => {
+        dispatchState.sizeGroups = dispatchState.sizeGroups.filter(g => g.id !== groupId);
+        saveWorkingState();
+        renderAll();
+        showToast(`Removed "${grp.size || 'Item'}" from slip`, 'info');
+      };
+
+      if (grp.bags.length > 0) {
+        showConfirmDialog(
+          `Remove "${grp.size || 'Item'}"?`,
+          `This size section has ${grp.bags.length} weighed bag${grp.bags.length === 1 ? '' : 's'}. Remove it from this dispatch slip?`,
+          doDelete
+        );
+      } else {
+        doDelete();
+      }
+    }
+
+    function moveSizeSection(groupId, direction) {
+      const idx = dispatchState.sizeGroups.findIndex(g => g.id === groupId);
+      if (idx < 0) return;
+      const targetIdx = idx + direction;
+      if (targetIdx < 0 || targetIdx >= dispatchState.sizeGroups.length) return;
+
+      const temp = dispatchState.sizeGroups[idx];
+      dispatchState.sizeGroups[idx] = dispatchState.sizeGroups[targetIdx];
+      dispatchState.sizeGroups[targetIdx] = temp;
+      saveWorkingState();
+      renderAll();
+    }
+
+    function toggleSizeCollapse(groupId) {
+      const grp = dispatchState.sizeGroups.find(g => g.id === groupId);
+      if (!grp) return;
+      grp.collapsed = !grp.collapsed;
+      saveWorkingState();
+      renderSizeSections();
+    }
+
+    function toggleAllCollapse(collapsedState) {
+      dispatchState.sizeGroups.forEach(g => {
+        g.collapsed = collapsedState;
+      });
+      saveWorkingState();
+      renderSizeSections();
+    }
+
+    // Individual Bag Weighing (In-Place DOM update keeps Android & iOS numeric keypad open)
+    function addIndividualBag(groupId) {
+      const grp = dispatchState.sizeGroups.find(g => g.id === groupId);
+      const input = document.getElementById(`bag-input-${groupId}`);
+      if (!grp || !input) return;
+
+      const val = parseFloat(input.value);
+      if (isNaN(val) || val <= 0) {
+        showToast('Enter a valid bag weight greater than 0 kg.', 'error');
+        input.focus();
+        return;
+      }
+
+      grp.bags.push({
+        id: uid('bag'),
+        weight: Number(val.toFixed(3))
+      });
+      grp.collapsed = false;
+
+      // Clear & refocus same input synchronously so mobile keypad stays open
+      input.value = '';
+      input.placeholder = `Bag #${grp.bags.length + 1} weight (kg)...`;
+      input.focus();
+
+      saveWorkingState();
+      updateGroupCardHeaderStats(groupId);
+      renderGroupBagsContainer(groupId);
+      recalculateAndRenderSummaries();
+    }
+
+    function updateIndividualBagWeight(groupId, bagId, rawVal) {
+      const grp = dispatchState.sizeGroups.find(g => g.id === groupId);
+      if (!grp) return;
+      const bag = grp.bags.find(b => b.id === bagId);
+      if (!bag) return;
+
+      const parsed = parseFloat(rawVal);
+      bag.weight = (!isNaN(parsed) && parsed >= 0) ? Number(parsed.toFixed(3)) : 0;
+      saveWorkingState();
+      updateGroupCardHeaderStats(groupId);
+      recalculateAndRenderSummaries();
+    }
+
+    function deleteIndividualBag(groupId, bagId) {
+      const grp = dispatchState.sizeGroups.find(g => g.id === groupId);
+      if (!grp) return;
+      grp.bags = grp.bags.filter(b => b.id !== bagId);
+      saveWorkingState();
+      renderAll();
+    }
+
+    function clearBagsInGroup(groupId) {
+      const grp = dispatchState.sizeGroups.find(g => g.id === groupId);
+      if (!grp || grp.bags.length === 0) return;
+
+      showConfirmDialog(
+        `Clear All Bags in "${grp.size}"?`,
+        `This will delete all ${grp.bags.length} bag weights under size "${grp.size}" while keeping the size section.`,
+        () => {
+          grp.bags = [];
+          saveWorkingState();
+          renderAll();
+          showToast(`Cleared bags for "${grp.size}"`, 'info');
+        }
+      );
+    }
+
+    // Bulk Modal Functions
+    function openBulkModal(groupId) {
+      const grp = dispatchState.sizeGroups.find(g => g.id === groupId);
+      if (!grp) return;
+
+      activeBulkGroupId = groupId;
+      document.getElementById('bulk-modal-subtitle').textContent = `Target Size: ${grp.size || 'Unnamed Size'}`;
+      document.getElementById('bulk-repeat-count').value = '10';
+      document.getElementById('bulk-repeat-weight').value = '';
+      document.getElementById('bulk-paste-text').value = '';
+      document.getElementById('bulk-paste-preview').textContent = '0 valid weights detected';
+
+      switchBulkTab('repeat');
+      const modal = document.getElementById('bulk-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('bulk-repeat-weight').focus(), 30);
+    }
+
+    function closeBulkModal() {
+      const modal = document.getElementById('bulk-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      activeBulkGroupId = null;
+    }
+
+    function switchBulkTab(tab) {
+      activeBulkTab = tab;
+      const btnRepeat = document.getElementById('bulk-tab-repeat');
+      const btnPaste = document.getElementById('bulk-tab-paste');
+      const panelRepeat = document.getElementById('bulk-panel-repeat');
+      const panelPaste = document.getElementById('bulk-panel-paste');
+
+      if (tab === 'repeat') {
+        btnRepeat.className = 'py-2 rounded-lg text-xs font-bold bg-amber-500 text-charcoal-950 transition';
+        btnPaste.className = 'py-2 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition';
+        panelRepeat.classList.remove('hidden');
+        panelPaste.classList.add('hidden');
+      } else {
+        btnPaste.className = 'py-2 rounded-lg text-xs font-bold bg-amber-500 text-charcoal-950 transition';
+        btnRepeat.className = 'py-2 rounded-lg text-xs font-bold text-gray-400 hover:text-white transition';
+        panelPaste.classList.remove('hidden');
+        panelRepeat.classList.add('hidden');
+      }
+    }
+
+    function parseWeightsFromText(text) {
+      if (!text) return [];
+      return text
+        .split(/[\s,;|\n\r\t]+/)
+        .map(token => parseFloat(token.trim()))
+        .filter(num => !isNaN(num) && num > 0)
+        .map(num => Number(num.toFixed(3)));
+    }
+
+    function applyBulkAdd() {
+      const grp = dispatchState.sizeGroups.find(g => g.id === activeBulkGroupId);
+      if (!grp) return;
+
+      if (activeBulkTab === 'repeat') {
+        const count = parseInt(document.getElementById('bulk-repeat-count').value, 10);
+        const weight = parseFloat(document.getElementById('bulk-repeat-weight').value);
+
+        if (isNaN(count) || count < 1 || count > 500) {
+          showToast('Enter a valid bag count between 1 and 500.', 'error');
+          return;
+        }
+        if (isNaN(weight) || weight <= 0) {
+          showToast('Enter a valid weight per bag (> 0 kg).', 'error');
+          return;
+        }
+
+        for (let i = 0; i < count; i++) {
+          grp.bags.push({ id: uid('bag'), weight: Number(weight.toFixed(3)) });
+        }
+        grp.collapsed = false;
+        saveWorkingState();
+        renderAll();
+        closeBulkModal();
+        showToast(`Added ${count} bags × ${formatWeight(weight)} kg to "${grp.size}"`, 'success');
+      } else {
+        const weights = parseWeightsFromText(document.getElementById('bulk-paste-text').value);
+        if (weights.length === 0) {
+          showToast('No valid positive numbers found to add.', 'error');
+          return;
+        }
+
+        weights.forEach(w => {
+          grp.bags.push({ id: uid('bag'), weight: w });
+        });
+        grp.collapsed = false;
+        saveWorkingState();
+        renderAll();
+        closeBulkModal();
+        showToast(`Added ${weights.length} bags to "${grp.size}"`, 'success');
+      }
+    }
+
+    // Compute Group Statistics
+    function computeGroupStats(grp) {
+      const count = grp.bags.length;
+      let totalKg = 0;
+      let minKg = count > 0 ? Infinity : 0;
+      let maxKg = 0;
+
+      grp.bags.forEach(b => {
+        const w = Number(b.weight) || 0;
+        totalKg += w;
+        if (w < minKg) minKg = w;
+        if (w > maxKg) maxKg = w;
+      });
+
+      const avgKg = count > 0 ? totalKg / count : 0;
+      return {
+        count,
+        totalKg: Number(totalKg.toFixed(3)),
+        avgKg: Number(avgKg.toFixed(3)),
+        minKg: count > 0 ? minKg : 0,
+        maxKg
+      };
+    }
+
+    function updateGroupCardHeaderStats(groupId) {
+      const grp = dispatchState.sizeGroups.find(g => g.id === groupId);
+      if (!grp) return;
+      const stats = computeGroupStats(grp);
+      const rateVal = parseFloat(grp.rate);
+      const hasRate = dispatchState.rateMode === 'size' && !isNaN(rateVal) && rateVal > 0;
+      const amt = hasRate ? stats.totalKg * rateVal : 0;
+
+      const countEl = document.getElementById(`grp-count-${groupId}`);
+      const totalEl = document.getElementById(`grp-total-${groupId}`);
+      const amtEl = document.getElementById(`grp-amt-${groupId}`);
+      const avgEl = document.getElementById(`grp-avg-${groupId}`);
+      const rangeEl = document.getElementById(`grp-range-${groupId}`);
+      const clearBtn = document.getElementById(`grp-clear-${groupId}`);
+
+      if (countEl) countEl.textContent = `${formatNumber(stats.count)} bag${stats.count === 1 ? '' : 's'}`;
+      if (totalEl) totalEl.textContent = `${formatWeight(stats.totalKg)} kg`;
+      if (amtEl) {
+        if (hasRate) {
+          amtEl.textContent = `₹${formatCurrency(amt)}`;
+          amtEl.classList.remove('hidden');
+        } else {
+          amtEl.classList.add('hidden');
+        }
+      }
+      if (avgEl) avgEl.textContent = `Avg: ${formatWeight(stats.avgKg)} kg`;
+      if (rangeEl) rangeEl.textContent = stats.count > 0 ? `Min–Max: ${formatWeight(stats.minKg)}–${formatWeight(stats.maxKg)} kg` : 'No bags weighed';
+      if (clearBtn) clearBtn.classList.toggle('hidden', stats.count === 0);
+    }
+
+    function buildGroupBagsHtml(grp) {
+      if (grp.bags.length === 0) {
+        return `
+          <div class="text-center py-5 px-3 rounded-xl bg-charcoal-950/50 border border-dashed border-charcoal-800 text-xs text-gray-500">
+            No individual bags weighed for <strong class="text-gray-300 font-mono">${escapeHtml(grp.size || 'this size')}</strong> yet. Enter weight (kg) above and press <kbd class="px-1.5 py-0.5 rounded bg-charcoal-800 text-gray-300 font-mono">Enter</kbd>.
+          </div>
+        `;
+      }
+
+      const items = grp.bags.map((bag, bIdx) => `
+        <div class="flex items-center justify-between gap-1.5 bg-charcoal-850 border border-charcoal-700/80 focus-within:border-amber-500 rounded-xl px-2.5 py-1.5 transition">
+          <span class="text-[11px] font-mono font-semibold text-gray-400 select-none shrink-0">#${bIdx + 1}</span>
+          <input type="number" inputmode="decimal" min="0" step="0.01"
+            value="${bag.weight}"
+            oninput="updateIndividualBagWeight('${grp.id}', '${bag.id}', this.value)"
+            aria-label="Bag ${bIdx + 1} weight in kg"
+            class="w-full min-w-0 bg-transparent text-right font-mono text-sm font-bold text-white outline-none">
+          <span class="text-[10px] text-gray-500 select-none">kg</span>
+          <button type="button" onclick="deleteIndividualBag('${grp.id}', '${bag.id}')" title="Remove Bag #${bIdx + 1}"
+            class="w-6 h-6 rounded-lg text-gray-500 hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center shrink-0 transition">
+            <i class="fa-solid fa-xmark text-xs"></i>
+          </button>
+        </div>
+      `).join('');
+
+      return `
+        <div id="grp-bags-scroll-${grp.id}" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-72 overflow-y-auto pr-1">
+          ${items}
+        </div>
+      `;
+    }
+
+    function renderGroupBagsContainer(groupId) {
+      const grp = dispatchState.sizeGroups.find(g => g.id === groupId);
+      const container = document.getElementById(`grp-bags-wrap-${groupId}`);
+      if (!grp || !container) return;
+
+      container.innerHTML = buildGroupBagsHtml(grp);
+      const scrollBox = document.getElementById(`grp-bags-scroll-${groupId}`);
+      if (scrollBox) {
+        scrollBox.scrollTop = scrollBox.scrollHeight;
+      }
+    }
+
+    // Render Complete UI
+    function renderAll() {
+      renderSizeSections();
+      recalculateAndRenderSummaries();
+    }
+
+    function renderSizeSections() {
+      const container = document.getElementById('size-sections-container');
+      const countPill = document.getElementById('active-items-pill');
+      const btnExpand = document.getElementById('btn-expand-all');
+      const btnCollapse = document.getElementById('btn-collapse-all');
+
+      const itemCount = dispatchState.sizeGroups.length;
+      if (countPill) countPill.textContent = `${itemCount} Item${itemCount === 1 ? '' : 's'}`;
+
+      if (itemCount > 0) {
+        btnExpand?.classList.remove('hidden');
+        btnCollapse?.classList.remove('hidden');
+      } else {
+        btnExpand?.classList.add('hidden');
+        btnCollapse?.classList.add('hidden');
+      }
+
+      container.innerHTML = '';
+
+      if (itemCount === 0) {
+        container.innerHTML = `
+          <div class="bg-charcoal-900 border-2 border-dashed border-charcoal-700 rounded-2xl p-8 sm:p-10 text-center space-y-4">
+            <div class="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-400 flex items-center justify-center mx-auto">
+              <i class="fa-solid fa-boxes-packing text-2xl"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-white">No Items Added to This Dispatch Slip</h3>
+              <p class="text-xs sm:text-sm text-gray-400 mt-1 max-w-md mx-auto">
+                Click <strong class="text-amber-400">+ Add Item</strong> to select bag sizes from your pre-existing list or add a custom size. Only selected items will appear in this slip and summary.
+              </p>
+            </div>
+            <div>
+              <button type="button" onclick="openAddItemModal()"
+                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-charcoal-950 text-sm font-bold shadow-lg shadow-amber-500/20 transition">
+                <i class="fa-solid fa-plus"></i> Add Item
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      dispatchState.sizeGroups.forEach((grp, idx) => {
+        const stats = computeGroupStats(grp);
+        const rateVal = parseFloat(grp.rate);
+        const hasRate = dispatchState.rateMode === 'size' && !isNaN(rateVal) && rateVal > 0;
+        const grpAmt = hasRate ? stats.totalKg * rateVal : 0;
+
+        const card = document.createElement('div');
+        card.className = 'bg-charcoal-900 border border-charcoal-800 rounded-2xl overflow-hidden shadow-sm transition';
+
+        const bagsGridHtml = buildGroupBagsHtml(grp);
+
+        const rateInputHtml = dispatchState.rateMode === 'size' ? `
+          <div class="relative w-24 sm:w-28" title="Optional Rate (₹/kg) for ${escapeHtml(grp.size)}">
+            <span class="absolute left-2 top-1/2 -translate-y-1/2 text-[11px] font-mono text-gray-400 pointer-events-none">₹</span>
+            <input type="number" inputmode="decimal" min="0" step="0.01"
+              value="${escapeHtml(grp.rate ?? '')}"
+              oninput="updateSizeSectionRate('${grp.id}', this.value)"
+              aria-label="Rate per kg for ${escapeHtml(grp.size)}"
+              placeholder="Rate/kg"
+              class="w-full bg-charcoal-900 border border-charcoal-700 focus:border-emerald-500 rounded-lg pl-5 pr-2 py-1 text-xs font-mono font-bold text-emerald-400 outline-none transition">
+          </div>
+        ` : '';
+
+        card.innerHTML = `
+          <!-- Card Header -->
+          <div class="bg-charcoal-850/90 px-4 py-3 border-b border-charcoal-800 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+              <button type="button" onclick="toggleSizeCollapse('${grp.id}')" title="${grp.collapsed ? 'Expand' : 'Collapse'}"
+                class="w-7 h-7 rounded-lg bg-charcoal-800 hover:bg-charcoal-700 text-gray-300 flex items-center justify-center shrink-0 transition">
+                <i class="fa-solid fa-chevron-${grp.collapsed ? 'right' : 'down'} text-xs"></i>
+              </button>
+
+              <span class="text-xs font-mono text-gray-500 select-none">${idx + 1}.</span>
+
+              <input type="text" value="${escapeHtml(grp.size)}"
+                oninput="renameSizeSection('${grp.id}', this.value)"
+                aria-label="Bag Size"
+                placeholder="Size"
+                class="w-24 sm:w-28 bg-charcoal-900 border border-charcoal-700 focus:border-amber-500 rounded-lg px-2.5 py-1 text-sm font-mono font-extrabold text-amber-400 outline-none transition">
+
+              ${rateInputHtml}
+
+              <span id="grp-count-${grp.id}" class="px-2 py-0.5 rounded-md bg-charcoal-800 text-xs font-mono font-semibold text-gray-200">
+                ${formatNumber(stats.count)} bag${stats.count === 1 ? '' : 's'}
+              </span>
+
+              <span id="grp-total-${grp.id}" class="px-2.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-xs font-mono font-bold text-amber-400">
+                ${formatWeight(stats.totalKg)} kg
+              </span>
+
+              <span id="grp-amt-${grp.id}" class="${hasRate ? '' : 'hidden'} px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-xs font-mono font-bold text-emerald-400">
+                ₹${formatCurrency(grpAmt)}
+              </span>
+            </div>
+
+            <!-- Section Controls -->
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="openBulkModal('${grp.id}')" title="Bulk Add / Paste Weights"
+                class="px-2.5 py-1.5 rounded-lg bg-charcoal-800 hover:bg-charcoal-700 text-gray-300 hover:text-amber-400 text-xs font-semibold flex items-center gap-1 transition">
+                <i class="fa-solid fa-layer-group text-[11px]"></i>
+                <span class="hidden sm:inline">Bulk</span>
+              </button>
+
+              <button type="button" onclick="moveSizeSection('${grp.id}', -1)" ${idx === 0 ? 'disabled' : ''} title="Move Up"
+                class="w-7 h-7 rounded-lg bg-charcoal-800 hover:bg-charcoal-700 disabled:opacity-30 text-gray-400 hover:text-white flex items-center justify-center transition">
+                <i class="fa-solid fa-arrow-up text-xs"></i>
+              </button>
+
+              <button type="button" onclick="moveSizeSection('${grp.id}', 1)" ${idx === itemCount - 1 ? 'disabled' : ''} title="Move Down"
+                class="w-7 h-7 rounded-lg bg-charcoal-800 hover:bg-charcoal-700 disabled:opacity-30 text-gray-400 hover:text-white flex items-center justify-center transition">
+                <i class="fa-solid fa-arrow-down text-xs"></i>
+              </button>
+
+              <button type="button" onclick="deleteSizeSection('${grp.id}')" title="Remove Size from Slip"
+                class="w-7 h-7 rounded-lg bg-charcoal-800 hover:bg-rose-500/20 text-gray-400 hover:text-rose-400 flex items-center justify-center transition">
+                <i class="fa-solid fa-trash-can text-xs"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Card Body -->
+          <div class="${grp.collapsed ? 'hidden' : 'p-4 space-y-3.5'}">
+            <!-- Rapid Individual Bag Entry Bar -->
+            <div class="flex items-stretch gap-2">
+              <div class="relative flex-1">
+                <input type="number" id="bag-input-${grp.id}" inputmode="decimal" enterkeyhint="next" min="0" step="0.01"
+                  placeholder="Bag #${grp.bags.length + 1} weight (kg)..."
+                  onkeydown="if(event.key==='Enter'){ event.preventDefault(); addIndividualBag('${grp.id}'); }"
+                  class="w-full bg-charcoal-850 border border-charcoal-700 focus:border-amber-500 rounded-xl pl-3.5 pr-10 py-2.5 text-sm font-mono font-bold text-white outline-none transition">
+                <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-gray-500 pointer-events-none">kg</span>
+              </div>
+              <button type="button"
+                onmousedown="event.preventDefault()"
+                ontouchstart="event.preventDefault(); addIndividualBag('${grp.id}')"
+                onclick="addIndividualBag('${grp.id}')"
+                class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-charcoal-950 text-xs sm:text-sm font-bold flex items-center gap-1.5 shrink-0 transition">
+                <i class="fa-solid fa-plus"></i> Add Bag
+              </button>
+            </div>
+
+            <!-- Stats & Clear Strip -->
+            <div class="flex items-center justify-between text-[11px] text-gray-400 px-0.5">
+              <div class="flex items-center gap-3 font-mono">
+                <span id="grp-avg-${grp.id}">Avg: ${formatWeight(stats.avgKg)} kg</span>
+                <span>•</span>
+                <span id="grp-range-${grp.id}">${stats.count > 0 ? `Min–Max: ${formatWeight(stats.minKg)}–${formatWeight(stats.maxKg)} kg` : 'No bags weighed'}</span>
+              </div>
+              <button type="button" id="grp-clear-${grp.id}" onclick="clearBagsInGroup('${grp.id}')"
+                class="${stats.count === 0 ? 'hidden' : ''} text-rose-400 hover:text-rose-300 font-semibold transition">
+                Clear Bags
+              </button>
+            </div>
+
+            <!-- Individual Bag Chips Grid -->
+            <div id="grp-bags-wrap-${grp.id}">
+              ${bagsGridHtml}
+            </div>
+          </div>
+        `;
+
+        container.appendChild(card);
+      });
+    }
+
+    // Compute Rate & Amount Summary State (Shown ONLY if Item Wise or Bulk mode is active AND rates are entered)
+    function computeBillingData(summaryRows, grandWeightKg) {
+      const mode = dispatchState.rateMode || 'none';
+      if (mode === 'none') {
+        return {
+          mode: 'none',
+          showRates: false,
+          showPerSizeRateCols: false,
+          flatRate: 0,
+          grandAmount: 0
+        };
+      } else if (mode === 'total') {
+        const flatVal = parseFloat(dispatchState.flatRate);
+        const hasFlatRate = !isNaN(flatVal) && flatVal > 0;
+        const grandAmount = hasFlatRate ? Number((grandWeightKg * flatVal).toFixed(2)) : 0;
+        return {
+          mode: 'total',
+          showRates: hasFlatRate,
+          showPerSizeRateCols: false,
+          flatRate: hasFlatRate ? flatVal : 0,
+          grandAmount
+        };
+      } else {
+        let hasAnySizeRate = false;
+        let grandAmount = 0;
+        summaryRows.forEach(r => {
+          if (r.rate > 0) {
+            hasAnySizeRate = true;
+            grandAmount += r.amount;
+          }
+        });
+        return {
+          mode: 'size',
+          showRates: hasAnySizeRate,
+          showPerSizeRateCols: hasAnySizeRate,
+          flatRate: 0,
+          grandAmount: Number(grandAmount.toFixed(2))
+        };
+      }
+    }
+
+    // Recalculate Grand Totals, Consolidated Summary, and Print DOM
+    function recalculateAndRenderSummaries() {
+      let grandBags = 0;
+      let grandWeightKg = 0;
+      const summaryRows = [];
+
+      dispatchState.sizeGroups.forEach(grp => {
+        const stats = computeGroupStats(grp);
+        const parsedRate = parseFloat(grp.rate);
+        const rate = (!isNaN(parsedRate) && parsedRate > 0) ? parsedRate : 0;
+        const amount = Number((stats.totalKg * rate).toFixed(2));
+
+        grandBags += stats.count;
+        grandWeightKg += stats.totalKg;
+
+        summaryRows.push({
+          id: grp.id,
+          size: (grp.size || '').trim() || 'Unspecified',
+          bags: grp.bags,
+          bagCount: stats.count,
+          avgKg: stats.avgKg,
+          totalKg: stats.totalKg,
+          rate,
+          amount
+        });
+      });
+
+      const overallAvgKg = grandBags > 0 ? grandWeightKg / grandBags : 0;
+      const billing = computeBillingData(summaryRows, grandWeightKg);
+
+      // Update Top KPI Cards
+      document.getElementById('kpi-total-bags').textContent = formatNumber(grandBags);
+      document.getElementById('kpi-total-weight').textContent = formatWeight(grandWeightKg);
+      document.getElementById('kpi-distinct-sizes').textContent = summaryRows.length;
+      document.getElementById('kpi-size-subtitle').textContent = `${summaryRows.length} size section${summaryRows.length === 1 ? '' : 's'}`;
+      document.getElementById('kpi-avg-weight').textContent = formatWeight(overallAvgKg);
+
+      // Update Sidebar Consolidated Summary Table Header (Rate & Amount columns appear ONLY if per-size rates added)
+      const summaryThead = document.getElementById('summary-thead');
+      summaryThead.innerHTML = `
+        <tr class="text-[11px] font-bold uppercase tracking-wider text-gray-400 border-b border-charcoal-800">
+          <th class="py-2.5 px-2 text-center w-10">Sr.</th>
+          <th class="py-2.5 px-2 text-left">Bag Size</th>
+          <th class="py-2.5 px-2 text-right">Bags</th>
+          <th class="py-2.5 px-2 text-right">Avg (kg)</th>
+          <th class="py-2.5 px-2 text-right">Total (kg)</th>
+          ${billing.showPerSizeRateCols ? `
+            <th class="py-2.5 px-2 text-right">Rate</th>
+            <th class="py-2.5 px-2 text-right">Amount</th>
+          ` : ''}
+        </tr>
+      `;
+
+      // Update Sidebar Consolidated Summary Table Body
+      const summaryTbody = document.getElementById('summary-tbody');
+      summaryTbody.innerHTML = '';
+      const totalCols = billing.showPerSizeRateCols ? 7 : 5;
+
+      if (summaryRows.length === 0) {
+        summaryTbody.innerHTML = `
+          <tr>
+            <td colspan="${totalCols}" class="py-8 text-center text-xs text-gray-500">
+              No items in slip yet. Click <strong class="text-amber-400">+ Add Item</strong> to select sizes.
+            </td>
+          </tr>
+        `;
+      } else {
+        summaryRows.forEach((row, idx) => {
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-charcoal-850/50 transition';
+          tr.innerHTML = `
+            <td class="py-2.5 px-2 text-center font-mono text-xs text-gray-500">${idx + 1}</td>
+            <td class="py-2.5 px-2 text-left font-mono font-bold text-white">${escapeHtml(row.size)}</td>
+            <td class="py-2.5 px-2 text-right font-mono text-gray-200">${formatNumber(row.bagCount)}</td>
+            <td class="py-2.5 px-2 text-right font-mono text-xs text-gray-400">${formatWeight(row.avgKg)}</td>
+            <td class="py-2.5 px-2 text-right font-mono font-semibold text-amber-400">${formatWeight(row.totalKg)}</td>
+            ${billing.showPerSizeRateCols ? `
+              <td class="py-2.5 px-2 text-right font-mono text-xs text-gray-300">${row.rate > 0 ? `₹${formatCurrency(row.rate)}` : '—'}</td>
+              <td class="py-2.5 px-2 text-right font-mono font-semibold text-emerald-400">${row.rate > 0 ? `₹${formatCurrency(row.amount)}` : '—'}</td>
+            ` : ''}
+          `;
+          summaryTbody.appendChild(tr);
+        });
+      }
+
+      // Update Sidebar Consolidated Summary Table Footer
+      const summaryTfoot = document.getElementById('summary-tfoot');
+      if (billing.showPerSizeRateCols) {
+        summaryTfoot.innerHTML = `
+          <tr class="border-t-2 border-charcoal-700 font-bold text-white bg-charcoal-950/50">
+            <td colspan="2" class="py-3 px-2 text-left text-xs uppercase tracking-wider text-gray-300">Grand Total</td>
+            <td class="py-3 px-2 text-right font-mono text-white">${formatNumber(grandBags)}</td>
+            <td class="py-3 px-2 text-right font-mono text-xs text-gray-400">${formatWeight(overallAvgKg)}</td>
+            <td class="py-3 px-2 text-right font-mono text-amber-400">${formatWeight(grandWeightKg)} kg</td>
+            <td class="py-3 px-2 text-right font-mono text-xs text-gray-500">—</td>
+            <td class="py-3 px-2 text-right font-mono text-emerald-400">₹${formatCurrency(billing.grandAmount)}</td>
+          </tr>
+        `;
+      } else if (billing.mode === 'total' && billing.showRates) {
+        summaryTfoot.innerHTML = `
+          <tr class="border-t-2 border-charcoal-700 font-bold text-white bg-charcoal-950/50">
+            <td colspan="2" class="py-3 px-2 text-left text-xs uppercase tracking-wider text-gray-300">Grand Total</td>
+            <td class="py-3 px-2 text-right font-mono text-white">${formatNumber(grandBags)}</td>
+            <td class="py-3 px-2 text-right font-mono text-xs text-gray-400">${formatWeight(overallAvgKg)}</td>
+            <td class="py-3 px-2 text-right font-mono text-amber-400">${formatWeight(grandWeightKg)} kg</td>
+          </tr>
+          <tr class="border-t border-charcoal-800 font-bold bg-emerald-500/10">
+            <td colspan="4" class="py-2.5 px-2 text-left text-xs text-emerald-300">
+              Total Amount (@ ₹${formatCurrency(billing.flatRate)}/kg)
+            </td>
+            <td class="py-2.5 px-2 text-right font-mono text-sm text-emerald-400">₹${formatCurrency(billing.grandAmount)}</td>
+          </tr>
+        `;
+      } else {
+        summaryTfoot.innerHTML = `
+          <tr class="border-t-2 border-charcoal-700 font-bold text-white bg-charcoal-950/50">
+            <td colspan="2" class="py-3 px-2 text-left text-xs uppercase tracking-wider text-gray-300">Grand Total</td>
+            <td class="py-3 px-2 text-right font-mono text-white">${formatNumber(grandBags)}</td>
+            <td class="py-3 px-2 text-right font-mono text-xs text-gray-400">${formatWeight(overallAvgKg)}</td>
+            <td class="py-3 px-2 text-right font-mono text-amber-400">${formatWeight(grandWeightKg)} kg</td>
+          </tr>
+        `;
+      }
+
+      // Update Summary Badge
+      const summaryBadge = document.getElementById('summary-badge');
+      if (summaryBadge) {
+        summaryBadge.textContent = `${summaryRows.length} Size${summaryRows.length === 1 ? '' : 's'}`;
+      }
+
+      // Update Hidden A4 Print DOM
+      updatePrintPreviewDOM(summaryRows, grandBags, grandWeightKg, overallAvgKg, billing);
+    }
+
+    // Populate Hidden A4 Print Slip DOM (ONLY ACTIVE SLIP ITEMS, NO REMARK COLUMN, FIELDS SHOWN ONLY IF ENTERED)
+    function updatePrintPreviewDOM(summaryRows, grandBags, grandWeightKg, overallAvgKg, billing) {
+      applyCompanyHeaderToPrint();
+
+      const slipNoVal = (dispatchState.slipNo || '').trim();
+      const partyVal = (dispatchState.partyName || '').trim();
+      const addrVal = (dispatchState.partyAddress || '').trim();
+      const vehVal = (dispatchState.vehicleNo || '').trim();
+      const driverVal = (dispatchState.driverInfo || '').trim();
+      const notesVal = (dispatchState.remarks || '').trim();
+
+      document.getElementById('print-slip-date').textContent = formatReadableDate(dispatchState.date);
+
+      const togglePrintRow = (rowId, valId, val) => {
+        const rowEl = document.getElementById(rowId);
+        const valEl = document.getElementById(valId);
+        if (!rowEl || !valEl) return;
+        if (val) {
+          rowEl.classList.remove('hidden');
+          rowEl.classList.add('flex');
+          valEl.textContent = val;
+        } else {
+          rowEl.classList.add('hidden');
+          rowEl.classList.remove('flex');
+          valEl.textContent = '';
+        }
+      };
+
+      togglePrintRow('print-party-row', 'print-party-name', partyVal);
+      togglePrintRow('print-address-row', 'print-party-address', addrVal);
+      togglePrintRow('print-remarks-row', 'print-remarks', notesVal);
+      togglePrintRow('print-slip-no-row', 'print-slip-no', slipNoVal);
+      togglePrintRow('print-vehicle-row', 'print-vehicle-no', vehVal);
+      togglePrintRow('print-driver-row', 'print-driver-info', driverVal);
+
+      const hasLeftFields = Boolean(partyVal || addrVal || notesVal);
+      const metaGrid = document.getElementById('print-meta-grid');
+      const metaLeft = document.getElementById('print-meta-left');
+      const metaRight = document.getElementById('print-meta-right');
+
+      if (hasLeftFields) {
+        metaGrid.className = 'grid grid-cols-2 gap-4 border-b border-black pb-3 mb-4 text-xs';
+        metaLeft.classList.remove('hidden');
+        metaRight.className = 'space-y-1.5 border-l border-gray-400 pl-4';
+      } else {
+        metaGrid.className = 'grid grid-cols-1 border-b border-black pb-3 mb-4 text-xs';
+        metaLeft.classList.add('hidden');
+        metaRight.className = 'space-y-1.5';
+      }
+
+      // Section 1 Header
+      const printSumThead = document.getElementById('print-summary-thead');
+      printSumThead.innerHTML = `
+        <tr class="bg-gray-100 border-b border-black font-bold uppercase">
+          <th class="border-r border-black py-1.5 px-2 text-center w-12">Sr. No.</th>
+          <th class="border-r border-black py-1.5 px-3 text-left">Bag Size</th>
+          <th class="border-r border-black py-1.5 px-3 text-right w-24">Bag Count</th>
+          <th class="border-r border-black py-1.5 px-3 text-right w-28">Avg Wt (kg)</th>
+          <th class="${billing.showPerSizeRateCols ? 'border-r border-black ' : ''}py-1.5 px-3 text-right w-32">Total Wt (kg)</th>
+          ${billing.showPerSizeRateCols ? `
+            <th class="border-r border-black py-1.5 px-3 text-right w-28">Rate (Rs/kg)</th>
+            <th class="py-1.5 px-3 text-right w-32">Amount (Rs)</th>
+          ` : ''}
+        </tr>
+      `;
+
+      // Section 1 Body
+      const printSumTbody = document.getElementById('print-summary-tbody');
+      printSumTbody.innerHTML = '';
+      const colSpanEmpty = billing.showPerSizeRateCols ? 7 : 5;
+
+      if (summaryRows.length === 0) {
+        printSumTbody.innerHTML = `
+          <tr>
+            <td colspan="${colSpanEmpty}" class="py-4 text-center text-gray-500 italic">No items added to this dispatch slip.</td>
+          </tr>
+        `;
+      } else {
+        summaryRows.forEach((row, idx) => {
+          const tr = document.createElement('tr');
+          tr.className = 'border-b border-gray-400';
+          tr.innerHTML = `
+            <td class="border-r border-black py-1.5 px-2 text-center font-mono">${idx + 1}</td>
+            <td class="border-r border-black py-1.5 px-3 font-mono font-bold">${escapeHtml(row.size)}</td>
+            <td class="border-r border-black py-1.5 px-3 text-right font-mono font-semibold">${formatNumber(row.bagCount)}</td>
+            <td class="border-r border-black py-1.5 px-3 text-right font-mono text-gray-700">${formatWeight(row.avgKg)}</td>
+            <td class="${billing.showPerSizeRateCols ? 'border-r border-black ' : ''}py-1.5 px-3 text-right font-mono font-bold">${formatWeight(row.totalKg)}</td>
+            ${billing.showPerSizeRateCols ? `
+              <td class="border-r border-black py-1.5 px-3 text-right font-mono">${row.rate > 0 ? formatCurrency(row.rate) : '—'}</td>
+              <td class="py-1.5 px-3 text-right font-mono font-bold">${row.rate > 0 ? formatCurrency(row.amount) : '—'}</td>
+            ` : ''}
+          `;
+          printSumTbody.appendChild(tr);
+        });
+      }
+
+      // Section 1 Footer
+      const printSumTfoot = document.getElementById('print-summary-tfoot');
+      if (billing.showPerSizeRateCols) {
+        printSumTfoot.innerHTML = `
+          <tr class="border-t-2 border-black bg-gray-100 font-extrabold text-xs">
+            <td colspan="2" class="border-r border-black py-2 px-3 text-left uppercase">Grand Total (${summaryRows.length} Sizes)</td>
+            <td class="border-r border-black py-2 px-3 text-right font-mono text-sm">${formatNumber(grandBags)}</td>
+            <td class="border-r border-black py-2 px-3 text-right font-mono">${formatWeight(overallAvgKg)}</td>
+            <td class="border-r border-black py-2 px-3 text-right font-mono text-sm">${formatWeight(grandWeightKg)} kg</td>
+            <td class="border-r border-black py-2 px-3 text-right font-mono">—</td>
+            <td class="py-2 px-3 text-right font-mono text-sm">Rs. ${formatCurrency(billing.grandAmount)}</td>
+          </tr>
+        `;
+      } else if (billing.mode === 'total' && billing.showRates) {
+        printSumTfoot.innerHTML = `
+          <tr class="border-t-2 border-black bg-gray-100 font-extrabold text-xs">
+            <td colspan="2" class="border-r border-black py-2 px-3 text-left uppercase">Grand Total (${summaryRows.length} Sizes)</td>
+            <td class="border-r border-black py-2 px-3 text-right font-mono text-sm">${formatNumber(grandBags)}</td>
+            <td class="border-r border-black py-2 px-3 text-right font-mono">${formatWeight(overallAvgKg)}</td>
+            <td class="py-2 px-3 text-right font-mono text-sm">${formatWeight(grandWeightKg)} kg</td>
+          </tr>
+          <tr class="border-t border-black bg-gray-50 font-extrabold text-xs">
+            <td colspan="4" class="border-r border-black py-1.5 px-3 text-left uppercase">
+              Total Amount (${formatWeight(grandWeightKg)} kg @ Rs. ${formatCurrency(billing.flatRate)}/kg)
+            </td>
+            <td class="py-1.5 px-3 text-right font-mono text-sm">Rs. ${formatCurrency(billing.grandAmount)}</td>
+          </tr>
+        `;
+      } else {
+        printSumTfoot.innerHTML = `
+          <tr class="border-t-2 border-black bg-gray-100 font-extrabold text-xs">
+            <td colspan="2" class="border-r border-black py-2 px-3 text-left uppercase">Grand Total (${summaryRows.length} Sizes)</td>
+            <td class="border-r border-black py-2 px-3 text-right font-mono text-sm">${formatNumber(grandBags)}</td>
+            <td class="border-r border-black py-2 px-3 text-right font-mono">${formatWeight(overallAvgKg)}</td>
+            <td class="py-2 px-3 text-right font-mono text-sm">${formatWeight(grandWeightKg)} kg</td>
+          </tr>
+        `;
+      }
+
+      // Section 2: Individual Bag Weight Sheet Annexure (Vertical columns per size; auto-paginates across A4 pages)
+      const rowsWithBags = summaryRows.filter(r => r.bagCount > 0);
+      const annexureSection = document.getElementById('print-annexure-section');
+      const annexureContainer = document.getElementById('print-annexure-container');
+      const printMode = dispatchState.printMode || 'full';
+
+      if (printMode === 'summary' || rowsWithBags.length === 0) {
+        annexureSection.style.display = 'none';
+      } else {
+        annexureSection.style.display = 'block';
+        annexureContainer.innerHTML = '';
+
+        // Group sizes in chunks of up to 5 vertical columns per table so columns stay wide & readable on A4
+        const maxColsPerTable = 5;
+        for (let startIdx = 0; startIdx < rowsWithBags.length; startIdx += maxColsPerTable) {
+          const chunk = rowsWithBags.slice(startIdx, startIdx + maxColsPerTable);
+          const maxBagsInChunk = Math.max(...chunk.map(r => r.bags.length));
+
+          const table = document.createElement('table');
+          table.className = 'print-vertical-table w-auto max-w-full border border-black text-xs table-fixed';
+
+          const headCells = chunk.map(row => `
+            <th class="border-r last:border-r-0 border-black py-1.5 px-2.5 text-center bg-gray-100 align-top w-[138px]">
+              <div class="font-mono font-extrabold text-sm">${escapeHtml(row.size)}</div>
+              <div class="text-[10px] font-normal text-gray-700 mt-0.5">${formatNumber(row.bagCount)} bags • ${formatWeight(row.totalKg)} kg</div>
+            </th>
+          `).join('');
+
+          let bodyRowsHtml = '';
+          for (let bagIdx = 0; bagIdx < maxBagsInChunk; bagIdx++) {
+            const cells = chunk.map(row => {
+              if (bagIdx < row.bags.length) {
+                const w = formatWeight(row.bags[bagIdx].weight);
+                return `
+                  <td class="border-r last:border-r-0 border-gray-400 py-1 px-2.5 font-mono w-[138px]">
+                    <span class="text-gray-600">#${bagIdx + 1}</span>
+                    <strong class="float-right">${w} kg</strong>
+                  </td>
+                `;
+              }
+              return `<td class="border-r last:border-r-0 border-gray-400 py-1 px-2.5 text-center text-gray-300 w-[138px]">—</td>`;
+            }).join('');
+            bodyRowsHtml += `<tr class="border-t border-gray-300"><td class="border-r border-black py-1 px-1.5 text-center font-mono text-gray-600 bg-gray-50 w-12">${bagIdx + 1}</td>${cells}</tr>`;
+          }
+
+          const footCells = chunk.map(row => `
+            <td class="border-r last:border-r-0 border-black py-1.5 px-2.5 font-mono font-extrabold bg-gray-100 text-[11px] w-[138px]">
+              <span>Total (${row.bagCount}):</span>
+              <span class="float-right">${formatWeight(row.totalKg)} kg</span>
+            </td>
+          `).join('');
+
+          table.innerHTML = `
+            <thead>
+              <tr class="border-b border-black">
+                <th class="border-r border-black py-1.5 px-1.5 text-center w-12 bg-gray-100 font-bold">Bag #</th>
+                ${headCells}
+              </tr>
+            </thead>
+            <tbody>
+              ${bodyRowsHtml}
+            </tbody>
+            <tfoot>
+              <tr class="border-t-2 border-black">
+                <td class="border-r border-black py-1.5 px-1.5 text-center font-bold bg-gray-100 text-[11px] w-12">SUM</td>
+                ${footCells}
+              </tr>
+            </tfoot>
+          `;
+
+          annexureContainer.appendChild(table);
+        }
+      }
+    }
+
+    // Trigger Print / PDF
+    function triggerPrint() {
+      syncState();
+      window.print();
+    }
+
+    // Generate Formal A4 PDF & Share via Web Share API (with Download Fallback)
+    async function sharePDF() {
+      syncState();
+
+      let grandBags = 0;
+      let grandWeightKg = 0;
+      const summaryRows = [];
+
+      dispatchState.sizeGroups.forEach(grp => {
+        const stats = computeGroupStats(grp);
+        const parsedRate = parseFloat(grp.rate);
+        const rate = (!isNaN(parsedRate) && parsedRate > 0) ? parsedRate : 0;
+        const amount = Number((stats.totalKg * rate).toFixed(2));
+
+        grandBags += stats.count;
+        grandWeightKg += stats.totalKg;
+        summaryRows.push({
+          size: (grp.size || '').trim() || 'Unspecified',
+          bags: grp.bags,
+          bagCount: stats.count,
+          avgKg: stats.avgKg,
+          totalKg: stats.totalKg,
+          rate,
+          amount
+        });
+      });
+
+      if (summaryRows.length === 0 || grandBags === 0) {
+        showToast('Add at least one item and bag weight before sharing PDF.', 'error');
+        return;
+      }
+
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('PDF generator is still loading. Please try again in a second.', 'error');
+        return;
+      }
+
+      const overallAvgKg = grandBags > 0 ? grandWeightKg / grandBags : 0;
+      const billing = computeBillingData(summaryRows, grandWeightKg);
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const margin = 12;
+
+      const cName = (companyInfo.name || '').trim();
+      const cTag = (companyInfo.tagline || '').trim();
+      const cAddr = (companyInfo.address || '').trim();
+      const showCompanyBox = Boolean(cName || cTag || cAddr);
+
+      let curY = margin;
+
+      if (showCompanyBox) {
+        // Outer Header Box with Company Info + DISPATCH SLIP Badge
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.5);
+        doc.rect(margin, curY, pageWidth - margin * 2, 24);
+
+        let textY = curY + 6.5;
+        if (cName) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(13);
+          doc.setTextColor(0, 0, 0);
+          doc.text(cName.toUpperCase(), margin + 3, textY);
+          textY += 5.5;
+        }
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.setTextColor(50, 50, 50);
+        if (cTag) {
+          doc.text(cTag, margin + 3, textY);
+          textY += 5;
+        }
+        if (cAddr) {
+          doc.text(cAddr, margin + 3, textY);
+        }
+
+        const badgeW = 36;
+        const badgeX = pageWidth - margin - badgeW - 3;
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.5);
+        doc.rect(badgeX, curY + 3, badgeW, 8.5);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        doc.setTextColor(0, 0, 0);
+        doc.text('DISPATCH SLIP', badgeX + badgeW / 2, curY + 8.6, { align: 'center' });
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(70, 70, 70);
+        doc.text('Original / Gate Copy', badgeX + badgeW / 2, curY + 15.5, { align: 'center' });
+
+        curY += 26;
+      } else {
+        // Compact Header without Company Name
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.5);
+        doc.rect(margin, curY, pageWidth - margin * 2, 13);
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.setTextColor(0, 0, 0);
+        doc.text('DISPATCH SLIP', margin + 3, curY + 8.2);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(70, 70, 70);
+        doc.text('Original / Gate Copy', pageWidth - margin - 3, curY + 8.2, { align: 'right' });
+
+        curY += 15;
+      }
+
+      // Metadata Box (Date always included; other fields included ONLY if entered)
+      const slipNoVal = (dispatchState.slipNo || '').trim();
+      const partyVal = (dispatchState.partyName || '').trim();
+      const addrVal = (dispatchState.partyAddress || '').trim();
+      const vehVal = (dispatchState.vehicleNo || '').trim();
+      const driverVal = (dispatchState.driverInfo || '').trim();
+      const notesVal = (dispatchState.remarks || '').trim();
+
+      const leftEntries = [];
+      if (partyVal) leftEntries.push({ label: 'Party / Buyer:', value: partyVal.toUpperCase() });
+      if (addrVal) leftEntries.push({ label: 'Destination:', value: addrVal });
+      if (notesVal) leftEntries.push({ label: 'Notes:', value: notesVal.slice(0, 58) });
+
+      const rightEntries = [];
+      if (slipNoVal) rightEntries.push({ label: 'Slip / Challan No:', value: slipNoVal });
+      rightEntries.push({ label: 'Dispatch Date:', value: formatReadableDate(dispatchState.date) });
+      if (vehVal) rightEntries.push({ label: 'Vehicle No:', value: vehVal.toUpperCase() });
+      if (driverVal) rightEntries.push({ label: 'Driver / Contact:', value: driverVal });
+
+      const maxRows = Math.max(leftEntries.length, rightEntries.length, 1);
+      const metaHeight = maxRows * 5.8 + 4.5;
+      doc.setDrawColor(0, 0, 0);
+      doc.setLineWidth(0.4);
+      doc.rect(margin, curY, pageWidth - margin * 2, metaHeight);
+      doc.setFontSize(8.5);
+      doc.setTextColor(0, 0, 0);
+
+      if (leftEntries.length > 0) {
+        const midX = pageWidth / 2;
+        doc.line(midX, curY, midX, curY + metaHeight);
+
+        leftEntries.forEach((item, i) => {
+          const rowY = curY + 5.5 + i * 5.8;
+          doc.setFont('helvetica', 'bold');
+          doc.text(item.label, margin + 3, rowY);
+          doc.setFont('helvetica', 'normal');
+          doc.text(item.value, margin + 28, rowY);
+        });
+
+        rightEntries.forEach((item, i) => {
+          const rowY = curY + 5.5 + i * 5.8;
+          doc.setFont('helvetica', 'bold');
+          doc.text(item.label, midX + 3, rowY);
+          doc.setFont('helvetica', 'normal');
+          doc.text(item.value, midX + 34, rowY);
+        });
+      } else {
+        rightEntries.forEach((item, i) => {
+          const rowY = curY + 5.5 + i * 5.8;
+          doc.setFont('helvetica', 'bold');
+          doc.text(item.label, margin + 3, rowY);
+          doc.setFont('helvetica', 'normal');
+          doc.text(item.value, margin + 36, rowY);
+        });
+      }
+
+      curY += metaHeight + 6;
+
+      // Section 1: Size-Wise Dispatch Summary Table (Rates & Amounts shown ONLY if added; NO GST; NO Remark)
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.text('1. SIZE-WISE DISPATCH SUMMARY', margin, curY);
+      curY += 2.5;
+
+      const pdfHead = billing.showPerSizeRateCols
+        ? [['Sr. No.', 'Bag Size', 'Bag Count', 'Avg Wt (kg)', 'Total Wt (kg)', 'Rate (Rs/kg)', 'Amount (Rs)']]
+        : [['Sr. No.', 'Bag Size', 'Bag Count', 'Avg Wt/Bag (kg)', 'Total Weight (kg)']];
+
+      const tableBody = summaryRows.map((row, idx) => {
+        const base = [
+          String(idx + 1),
+          row.size,
+          formatNumber(row.bagCount),
+          formatWeight(row.avgKg),
+          formatWeight(row.totalKg)
+        ];
+        if (billing.showPerSizeRateCols) {
+          base.push(row.rate > 0 ? formatCurrency(row.rate) : '—');
+          base.push(row.rate > 0 ? formatCurrency(row.amount) : '—');
+        }
+        return base;
+      });
+
+      const pdfFoot = [];
+      if (billing.showPerSizeRateCols) {
+        pdfFoot.push([
+          { content: `GRAND TOTAL (${summaryRows.length} Sizes)`, colSpan: 2, styles: { halign: 'left' } },
+          { content: formatNumber(grandBags), styles: { halign: 'right' } },
+          { content: formatWeight(overallAvgKg), styles: { halign: 'right' } },
+          { content: `${formatWeight(grandWeightKg)} kg`, styles: { halign: 'right' } },
+          { content: '—', styles: { halign: 'right' } },
+          { content: `Rs. ${formatCurrency(billing.grandAmount)}`, styles: { halign: 'right' } }
+        ]);
+      } else {
+        pdfFoot.push([
+          { content: `GRAND TOTAL (${summaryRows.length} Sizes)`, colSpan: 2, styles: { halign: 'left' } },
+          { content: formatNumber(grandBags), styles: { halign: 'right' } },
+          { content: formatWeight(overallAvgKg), styles: { halign: 'right' } },
+          { content: `${formatWeight(grandWeightKg)} kg`, styles: { halign: 'right' } }
+        ]);
+        if (billing.mode === 'total' && billing.showRates) {
+          pdfFoot.push([
+            {
+              content: `TOTAL AMOUNT (${formatWeight(grandWeightKg)} kg @ Rs. ${formatCurrency(billing.flatRate)}/kg)`,
+              colSpan: 4,
+              styles: { halign: 'left' }
+            },
+            { content: `Rs. ${formatCurrency(billing.grandAmount)}`, styles: { halign: 'right' } }
+          ]);
+        }
+      }
+
+      const colStyles = billing.showPerSizeRateCols ? {
+        0: { halign: 'center', cellWidth: 14 },
+        1: { halign: 'left', fontStyle: 'bold' },
+        2: { halign: 'right', cellWidth: 22 },
+        3: { halign: 'right', cellWidth: 24 },
+        4: { halign: 'right', cellWidth: 28, fontStyle: 'bold' },
+        5: { halign: 'right', cellWidth: 26 },
+        6: { halign: 'right', cellWidth: 32, fontStyle: 'bold' }
+      } : {
+        0: { halign: 'center', cellWidth: 16 },
+        1: { halign: 'left', fontStyle: 'bold' },
+        2: { halign: 'right', cellWidth: 28 },
+        3: { halign: 'right', cellWidth: 34 },
+        4: { halign: 'right', cellWidth: 38, fontStyle: 'bold' }
+      };
+
+      doc.autoTable({
+        startY: curY,
+        margin: { left: margin, right: margin },
+        head: pdfHead,
+        body: tableBody,
+        foot: pdfFoot,
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 9,
+          textColor: [0, 0, 0],
+          lineColor: [0, 0, 0],
+          lineWidth: 0.25,
+          cellPadding: 2.2
+        },
+        headStyles: {
+          fillColor: [238, 238, 238],
+          textColor: [0, 0, 0],
+          fontStyle: 'bold'
+        },
+        didParseCell: function (data) {
+          if (data.section === 'head') {
+            if (data.column.index === 0) data.cell.styles.halign = 'center';
+            else if (data.column.index === 1) data.cell.styles.halign = 'left';
+            else data.cell.styles.halign = 'right';
+          }
+        },
+        footStyles: {
+          fillColor: [238, 238, 238],
+          textColor: [0, 0, 0],
+          fontStyle: 'bold'
+        },
+        columnStyles: colStyles
+      });
+
+      curY = doc.lastAutoTable.finalY + 7;
+
+      // Section 2: Individual Bag Weight Sheet Breakdown (Vertical Columns per Size; Auto-paginates across A4 pages)
+      const rowsWithBags = summaryRows.filter(r => r.bagCount > 0);
+      if ((dispatchState.printMode || 'full') === 'full' && rowsWithBags.length > 0) {
+        if (curY > pageHeight - 36) {
+          doc.addPage();
+          curY = margin;
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        doc.text('2. INDIVIDUAL BAG WEIGHT SHEET (SIZE-WISE VERTICAL BREAKDOWN)', margin, curY);
+        curY += 3;
+
+        // Render up to 5 sizes side-by-side as vertical columns; autoTable automatically splits onto new A4 pages with repeated headers
+        const maxColsPerTable = 5;
+        for (let startIdx = 0; startIdx < rowsWithBags.length; startIdx += maxColsPerTable) {
+          const chunk = rowsWithBags.slice(startIdx, startIdx + maxColsPerTable);
+          const maxBagsInChunk = Math.max(...chunk.map(r => r.bags.length));
+
+          const vHead = [[
+            'Bag #',
+            ...chunk.map(r => `${r.size}\n(${r.bagCount} bags | ${formatWeight(r.totalKg)} kg)`)
+          ]];
+
+          const vBody = [];
+          for (let bIdx = 0; bIdx < maxBagsInChunk; bIdx++) {
+            const rCells = [String(bIdx + 1)];
+            chunk.forEach(r => {
+              if (bIdx < r.bags.length) {
+                rCells.push(`${formatWeight(r.bags[bIdx].weight)} kg`);
+              } else {
+                rCells.push('—');
+              }
+            });
+            vBody.push(rCells);
+          }
+
+          const vFoot = [[
+            'TOTAL',
+            ...chunk.map(r => `${r.bagCount} bags | ${formatWeight(r.totalKg)} kg`)
+          ]];
+
+          // Compact readable column widths (13mm Bag # + 34.5mm per size = max 185.5mm for 5 cols, fits cleanly inside 186mm A4 usable width)
+          const verticalColStyles = {
+            0: { halign: 'center', cellWidth: 13, fontStyle: 'bold', fillColor: [248, 248, 248] }
+          };
+          chunk.forEach((_, cIdx) => {
+            verticalColStyles[cIdx + 1] = { cellWidth: 34.5, halign: 'right' };
+          });
+
+          doc.autoTable({
+            startY: curY,
+            margin: { left: margin, right: margin, top: margin, bottom: margin },
+            tableWidth: 'wrap',
+            head: vHead,
+            body: vBody,
+            foot: vFoot,
+            theme: 'grid',
+            showHead: 'everyPage',
+            showFoot: 'lastPage',
+            rowPageBreak: 'avoid',
+            styles: {
+              font: 'helvetica',
+              fontSize: 8,
+              textColor: [0, 0, 0],
+              lineColor: [0, 0, 0],
+              lineWidth: 0.2,
+              cellPadding: 1.6,
+              halign: 'right'
+            },
+            headStyles: {
+              fillColor: [238, 238, 238],
+              textColor: [0, 0, 0],
+              fontStyle: 'bold',
+              halign: 'center',
+              lineWidth: 0.25
+            },
+            footStyles: {
+              fillColor: [238, 238, 238],
+              textColor: [0, 0, 0],
+              fontStyle: 'bold',
+              halign: 'right',
+              lineWidth: 0.25
+            },
+            columnStyles: verticalColStyles
+          });
+
+          curY = doc.lastAutoTable.finalY + 5;
+        }
+      }
+      // Signature Footer placed directly below the report with ample signature space
+      const sigBlockHeight = 26;
+      if (curY + sigBlockHeight > pageHeight - margin) {
+        doc.addPage();
+        curY = margin;
+      }
+      const sigY = curY + 18;
+      const colW = (pageWidth - margin * 2 - 20) / 3;
+      const labels = ['Prepared By', 'Checked / Weighed By', "Receiver's Sign & Stamp"];
+      labels.forEach((lbl, i) => {
+        const x1 = margin + i * (colW + 10);
+        doc.setLineWidth(0.35);
+        doc.line(x1, sigY, x1 + colW, sigY);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.text(lbl, x1 + colW / 2, sigY + 4.5, { align: 'center' });
+      });
+
+      const safeNo = (dispatchState.slipNo || 'Dispatch-Slip').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const fileName = `${safeNo}.pdf`;
+      const pdfBlob = doc.output('blob');
+      const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+
+      if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+        try {
+          await navigator.share({
+            files: [pdfFile],
+            title: `Dispatch Slip ${dispatchState.slipNo || ''}`.trim(),
+            text: `Bag Dispatch Slip ${dispatchState.slipNo || ''} - ${formatNumber(grandBags)} bags (${formatWeight(grandWeightKg)} kg)`
+          });
+          showToast('PDF shared successfully!', 'success');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      doc.save(fileName);
+      showToast(`Downloaded ${fileName} (ready to attach & share)`, 'success');
+    }
+
+    // Export Excel / CSV File (NO REMARK COLUMN; Rates shown ONLY if entered)
+    function exportCSV() {
+      syncState();
+
+      let grandBags = 0;
+      let grandWeight = 0;
+      const summaryRows = [];
+
+      dispatchState.sizeGroups.forEach(grp => {
+        const stats = computeGroupStats(grp);
+        const parsedRate = parseFloat(grp.rate);
+        const rate = (!isNaN(parsedRate) && parsedRate > 0) ? parsedRate : 0;
+        const amount = Number((stats.totalKg * rate).toFixed(2));
+
+        grandBags += stats.count;
+        grandWeight += stats.totalKg;
+        summaryRows.push({
+          size: (grp.size || '').trim() || 'Unspecified',
+          bags: grp.bags,
+          bagCount: stats.count,
+          avgKg: stats.avgKg,
+          totalKg: stats.totalKg,
+          rate,
+          amount
+        });
+      });
+
+      if (grandBags === 0) {
+        showToast('Add at least one bag weight before exporting Excel/CSV.', 'error');
+        return;
+      }
+
+      const overallAvg = grandBags > 0 ? grandWeight / grandBags : 0;
+      const billing = computeBillingData(summaryRows, grandWeight);
+      const csvEscape = (val) => {
+        const str = String(val ?? '');
+        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+          return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+      };
+
+      const lines = [];
+      lines.push(['DISPATCH SLIP & BAG WEIGHT SHEET'].map(csvEscape).join(','));
+      if ((companyInfo.name || '').trim()) {
+        lines.push(['Company', companyInfo.name.trim()].map(csvEscape).join(','));
+      }
+      const metaRow1 = ['Dispatch Date', formatReadableDate(dispatchState.date)];
+      if ((dispatchState.slipNo || '').trim()) {
+        metaRow1.unshift('Slip / Challan No.', dispatchState.slipNo.trim());
+      }
+      lines.push(metaRow1.map(csvEscape).join(','));
+
+      const metaRow2 = [];
+      if ((dispatchState.partyName || '').trim()) {
+        metaRow2.push('Party / Customer', dispatchState.partyName.trim());
+      }
+      if ((dispatchState.vehicleNo || '').trim()) {
+        metaRow2.push('Vehicle No.', dispatchState.vehicleNo.trim().toUpperCase());
+      }
+      if (metaRow2.length > 0) {
+        lines.push(metaRow2.map(csvEscape).join(','));
+      }
+
+      const metaRow3 = [];
+      if ((dispatchState.partyAddress || '').trim()) {
+        metaRow3.push('Destination', dispatchState.partyAddress.trim());
+      }
+      if ((dispatchState.driverInfo || '').trim()) {
+        metaRow3.push('Driver / Contact', dispatchState.driverInfo.trim());
+      }
+      if (metaRow3.length > 0) {
+        lines.push(metaRow3.map(csvEscape).join(','));
+      }
+      if ((dispatchState.remarks || '').trim()) {
+        lines.push(['Notes', dispatchState.remarks.trim()].map(csvEscape).join(','));
+      }
+      lines.push('');
+
+      lines.push(['CONSOLIDATED DISPATCH SUMMARY'].map(csvEscape).join(','));
+      const headers = billing.showPerSizeRateCols
+        ? ['Sr. No.', 'Bag Size', 'Bag Count', 'Avg Wt/Bag (kg)', 'Total Weight (kg)', 'Rate (Rs/kg)', 'Amount (Rs)']
+        : ['Sr. No.', 'Bag Size', 'Bag Count', 'Avg Wt/Bag (kg)', 'Total Weight (kg)'];
+      lines.push(headers.map(csvEscape).join(','));
+
+      let sr = 1;
+      summaryRows.forEach(row => {
+        if (row.bagCount === 0) return;
+        const rArr = [
+          sr++,
+          row.size,
+          row.bagCount,
+          formatWeight(row.avgKg),
+          formatWeight(row.totalKg)
+        ];
+        if (billing.showPerSizeRateCols) {
+          rArr.push(row.rate > 0 ? formatCurrency(row.rate) : '');
+          rArr.push(row.rate > 0 ? formatCurrency(row.amount) : '');
+        }
+        lines.push(rArr.map(csvEscape).join(','));
+      });
+
+      if (billing.showPerSizeRateCols) {
+        lines.push([
+          '',
+          'GRAND TOTAL',
+          grandBags,
+          formatWeight(overallAvg),
+          formatWeight(grandWeight),
+          '',
+          formatCurrency(billing.grandAmount)
+        ].map(csvEscape).join(','));
+      } else {
+        lines.push([
+          '',
+          'GRAND TOTAL',
+          grandBags,
+          formatWeight(overallAvg),
+          formatWeight(grandWeight)
+        ].map(csvEscape).join(','));
+        if (billing.mode === 'total' && billing.showRates) {
+          lines.push([
+            '',
+            `TOTAL AMOUNT (@ Rs. ${formatCurrency(billing.flatRate)}/kg)`,
+            '',
+            '',
+            formatCurrency(billing.grandAmount)
+          ].map(csvEscape).join(','));
+        }
+      }
+
+      lines.push('');
+
+      lines.push(['INDIVIDUAL BAG WEIGHTS BREAKDOWN'].map(csvEscape).join(','));
+      lines.push(['Bag Size', 'Bag No.', 'Weight (kg)'].map(csvEscape).join(','));
+
+      summaryRows.forEach(row => {
+        row.bags.forEach((b, idx) => {
+          lines.push([
+            row.size,
+            idx + 1,
+            formatWeight(b.weight)
+          ].map(csvEscape).join(','));
+        });
+      });
+
+      const csvContent = '\uFEFF' + lines.join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const safeSlipNo = (dispatchState.slipNo || 'Dispatch-Slip').replace(/[^a-zA-Z0-9_-]/g, '_');
+      link.href = url;
+      link.download = `${safeSlipNo}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast(`Exported ${safeSlipNo}.csv`, 'success');
+    }
+
+    // Copy WhatsApp Formatted Dispatch Summary (Includes Rates ONLY if entered)
+    function copyWhatsAppSummary() {
+      syncState();
+
+      let grandBags = 0;
+      let grandWeight = 0;
+      const activeRows = [];
+
+      dispatchState.sizeGroups.forEach(grp => {
+        const stats = computeGroupStats(grp);
+        const parsedRate = parseFloat(grp.rate);
+        const rate = (!isNaN(parsedRate) && parsedRate > 0) ? parsedRate : 0;
+        const amount = Number((stats.totalKg * rate).toFixed(2));
+
+        grandBags += stats.count;
+        grandWeight += stats.totalKg;
+        activeRows.push({
+          size: (grp.size || '').trim() || 'Unspecified',
+          bagCount: stats.count,
+          avgKg: stats.avgKg,
+          totalKg: stats.totalKg,
+          rate,
+          amount
+        });
+      });
+
+      if (activeRows.length === 0 || grandBags === 0) {
+        showToast('Add at least one item and bag weight before copying summary.', 'error');
+        return;
+      }
+
+      const billing = computeBillingData(activeRows, grandWeight);
+      const lines = [];
+
+      if ((companyInfo.name || '').trim()) {
+        lines.push(`*${companyInfo.name.trim().toUpperCase()}*`);
+      }
+      lines.push(`*BAG DISPATCH SLIP*`);
+      lines.push(`Date: *${formatReadableDate(dispatchState.date)}*`);
+      if ((dispatchState.slipNo || '').trim()) {
+        lines.push(`Slip No: *${dispatchState.slipNo.trim()}*`);
+      }
+      if ((dispatchState.partyName || '').trim()) {
+        lines.push(`Party: *${dispatchState.partyName.trim()}*`);
+      }
+      if ((dispatchState.partyAddress || '').trim()) {
+        lines.push(`Destination: ${dispatchState.partyAddress.trim()}`);
+      }
+      if ((dispatchState.vehicleNo || '').trim()) {
+        lines.push(`Vehicle: *${dispatchState.vehicleNo.trim().toUpperCase()}*`);
+      }
+      if ((dispatchState.driverInfo || '').trim()) {
+        lines.push(`Driver: ${dispatchState.driverInfo.trim()}`);
+      }
+      if ((dispatchState.remarks || '').trim()) {
+        lines.push(`Notes: ${dispatchState.remarks.trim()}`);
+      }
+
+      lines.push('');
+      lines.push('*Size-Wise Summary:*');
+      activeRows.forEach((r, idx) => {
+        if (r.bagCount === 0) return;
+        let line = `${idx + 1}. *${r.size}* — ${formatNumber(r.bagCount)} bags | *${formatWeight(r.totalKg)} kg*`;
+        if (billing.showPerSizeRateCols && r.rate > 0) {
+          line += ` (@ ₹${formatCurrency(r.rate)} = *₹${formatCurrency(r.amount)}*)`;
+        }
+        lines.push(line);
+      });
+
+      lines.push('');
+      lines.push(`*GRAND TOTAL: ${formatNumber(grandBags)} Bags | ${formatWeight(grandWeight)} kg*`);
+      if (billing.showRates) {
+        if (billing.mode === 'total') {
+          lines.push(`*TOTAL AMOUNT (@ ₹${formatCurrency(billing.flatRate)}/kg): ₹${formatCurrency(billing.grandAmount)}*`);
+        } else {
+          lines.push(`*TOTAL AMOUNT: ₹${formatCurrency(billing.grandAmount)}*`);
+        }
+      }
+
+      const text = lines.join('\n');
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Dispatch summary copied for WhatsApp!', 'success');
+      } catch (e) {
+        showToast('Could not copy automatically. Please copy manually.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // Drafts Management & Auto-Delete Retention (Default: 7 Days)
+    function getDraftRetentionDays() {
+      try {
+        const raw = localStorage.getItem(STORAGE_DRAFT_RETENTION_KEY);
+        if (raw === null) return 7;
+        const val = parseInt(raw, 10);
+        return !isNaN(val) && val >= 0 ? val : 7;
+      } catch (e) {
+        return 7;
+      }
+    }
+
+    function updateDraftRetention(daysStr) {
+      const days = parseInt(daysStr, 10) || 0;
+      try {
+        localStorage.setItem(STORAGE_DRAFT_RETENTION_KEY, String(days));
+      } catch (e) {}
+      const removed = purgeExpiredDrafts(false);
+      updateDraftBadge();
+      renderDraftsList();
+      if (days > 0) {
+        const label = days === 1 ? '24 hours' : `${days} days`;
+        showToast(
+          removed > 0
+            ? `Auto-delete set to ${label} (${removed} expired draft${removed === 1 ? '' : 's'} removed).`
+            : `Drafts older than ${label} will auto-delete.`,
+          'success'
+        );
+      } else {
+        showToast('Draft auto-delete disabled.', 'info');
+      }
+    }
+
+    function purgeExpiredDrafts(silent = true) {
+      const days = getDraftRetentionDays();
+      if (days <= 0) return 0;
+
+      const cutoffMs = Date.now() - days * 24 * 60 * 60 * 1000;
+      const drafts = getSavedDrafts();
+      const kept = drafts.filter(d => {
+        const savedTime = d.savedAt ? Date.parse(d.savedAt) : NaN;
+        if (isNaN(savedTime)) return true;
+        return savedTime >= cutoffMs;
+      });
+
+      const removedCount = drafts.length - kept.length;
+      if (removedCount > 0) {
+        try {
+          localStorage.setItem(STORAGE_DRAFTS_KEY, JSON.stringify(kept));
+        } catch (e) {}
+        if (!silent) {
+          showToast(`Auto-deleted ${removedCount} expired draft${removedCount === 1 ? '' : 's'}.`, 'info');
+        }
+      }
+      return removedCount;
+    }
+
+    function formatDraftExpiryHint(savedAtIso) {
+      const days = getDraftRetentionDays();
+      if (days <= 0 || !savedAtIso) return '';
+      const savedMs = Date.parse(savedAtIso);
+      if (isNaN(savedMs)) return '';
+      const remainingMs = savedMs + days * 24 * 60 * 60 * 1000 - Date.now();
+      if (remainingMs <= 0) return 'Expiring now';
+      const remainingHours = Math.ceil(remainingMs / (1000 * 60 * 60));
+      if (remainingHours < 24) return `Auto-deletes in ${remainingHours}h`;
+      const remainingDays = Math.ceil(remainingHours / 24);
+      return `Auto-deletes in ${remainingDays}d`;
+    }
+
+    function getSavedDrafts() {
+      try {
+        const raw = localStorage.getItem(STORAGE_DRAFTS_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function updateDraftBadge() {
+      const drafts = getSavedDrafts();
+      document.getElementById('draft-count-badge').textContent = drafts.length;
+    }
+
+    function saveCurrentDraft() {
+      syncState();
+      purgeExpiredDrafts(true);
+      const drafts = getSavedDrafts();
+
+      let totalBags = 0;
+      let totalKg = 0;
+      dispatchState.sizeGroups.forEach(grp => {
+        const stats = computeGroupStats(grp);
+        totalBags += stats.count;
+        totalKg += stats.totalKg;
+      });
+
+      const draftRecord = {
+        savedAt: new Date().toISOString(),
+        slipNo: dispatchState.slipNo || 'Untitled Slip',
+        date: dispatchState.date,
+        partyName: dispatchState.partyName || 'Walk-in / Unspecified Party',
+        totalBags,
+        totalKg: formatWeight(totalKg),
+        state: JSON.parse(JSON.stringify(dispatchState))
+      };
+
+      const existingIdx = drafts.findIndex(d => d.slipNo === draftRecord.slipNo);
+      if (existingIdx >= 0) {
+        drafts[existingIdx] = draftRecord;
+      } else {
+        drafts.unshift(draftRecord);
+      }
+
+      try {
+        localStorage.setItem(STORAGE_DRAFTS_KEY, JSON.stringify(drafts));
+        updateDraftBadge();
+        showToast(`Saved slip "${draftRecord.slipNo}" to Drafts!`, 'success');
+      } catch (e) {
+        showToast('Browser storage full. Delete old drafts to save new ones.', 'error');
+      }
+    }
+
+    function openDraftsModal() {
+      purgeExpiredDrafts(true);
+      updateDraftBadge();
+      const retentionSelect = document.getElementById('draft-retention-select');
+      if (retentionSelect) {
+        retentionSelect.value = String(getDraftRetentionDays());
+      }
+      renderDraftsList();
+      const modal = document.getElementById('drafts-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDraftsModal() {
+      const modal = document.getElementById('drafts-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderDraftsList() {
+      const container = document.getElementById('drafts-list');
+      const drafts = getSavedDrafts();
+
+      if (drafts.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10 text-gray-500">
+            <i class="fa-regular fa-folder-open text-3xl mb-2 block text-charcoal-700"></i>
+            <p class="text-sm font-medium">No saved dispatch slips yet.</p>
+            <p class="text-xs mt-1">Click "Save" in the top bar to store a slip for later.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = '';
+      drafts.forEach((d, idx) => {
+        const expiryHint = formatDraftExpiryHint(d.savedAt);
+        const div = document.createElement('div');
+        div.className = 'bg-charcoal-850 border border-charcoal-700/80 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+        div.innerHTML = `
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">${escapeHtml(d.slipNo)}</span>
+              <span class="text-xs text-gray-400">${formatReadableDate(d.date)}</span>
+              ${expiryHint ? `<span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-charcoal-900 text-gray-400 border border-charcoal-700">${escapeHtml(expiryHint)}</span>` : ''}
+            </div>
+            <p class="text-sm font-bold text-white mt-1">${escapeHtml(d.partyName)}</p>
+            <p class="text-xs font-mono text-gray-400 mt-0.5">
+              ${formatNumber(d.totalBags)} bags • <span class="text-amber-400 font-semibold">${d.totalKg} kg</span>
+            </p>
+          </div>
+          <div class="flex items-center gap-2 self-end sm:self-center">
+            <button type="button" onclick="loadDraftByIndex(${idx})" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-charcoal-950 text-xs font-bold transition">
+              Load
+            </button>
+            <button type="button" onclick="deleteDraftByIndex(${idx})" title="Delete Draft" class="p-2 rounded-lg bg-charcoal-800 hover:bg-rose-500/20 text-gray-400 hover:text-rose-400 transition">
+              <i class="fa-solid fa-trash-can text-xs"></i>
+            </button>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function loadDraftByIndex(idx) {
+      const drafts = getSavedDrafts();
+      if (!drafts[idx]) return;
+      const loaded = JSON.parse(JSON.stringify(drafts[idx].state));
+      loaded.rateMode = ['none', 'size', 'total'].includes(loaded.rateMode) ? loaded.rateMode : 'none';
+      dispatchState = loaded;
+      populateHeaderInputs();
+      saveWorkingState();
+      renderAll();
+      closeDraftsModal();
+      showToast(`Loaded slip "${drafts[idx].slipNo}"`, 'success');
+    }
+
+    function deleteDraftByIndex(idx) {
+      const drafts = getSavedDrafts();
+      drafts.splice(idx, 1);
+      localStorage.setItem(STORAGE_DRAFTS_KEY, JSON.stringify(drafts));
+      updateDraftBadge();
+      renderDraftsList();
+      showToast('Draft deleted.', 'info');
+    }
+
+    // Reset to Fresh Empty Slip
+    function confirmClearSlip() {
+      showConfirmDialog(
+        'Start New Dispatch Slip?',
+        'This will clear all party details and active slip items so you can start a fresh dispatch slip.',
+        () => {
+          dispatchState = {
+            slipNo: '',
+            date: getTodayISO(),
+            partyName: '',
+            partyAddress: '',
+            vehicleNo: '',
+            driverInfo: '',
+            remarks: '',
+            rateMode: 'none',
+            flatRate: '',
+            printMode: 'full',
+            sizeGroups: []
+          };
+          populateHeaderInputs();
+          saveWorkingState();
+          renderAll();
+          showToast('Started a fresh empty dispatch slip.', 'success');
+        }
+      );
+    }
+
+    function showConfirmDialog(title, message, onConfirm) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+
+      const okBtn = document.getElementById('confirm-ok-btn');
+      const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        okBtn.onclick = null;
+        cancelBtn.onclick = null;
+      };
+
+      okBtn.onclick = () => {
+        cleanup();
+        if (onConfirm) onConfirm();
+      };
+      cancelBtn.onclick = cleanup;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+
+      const colors = {
+        success: 'bg-charcoal-900 border-emerald-500/60 text-emerald-300',
+        error: 'bg-charcoal-900 border-rose-500/60 text-rose-300',
+        info: 'bg-charcoal-900 border-amber-500/60 text-amber-300'
+      };
+      const icons = {
+        success: 'fa-circle-check text-emerald-400',
+        error: 'fa-circle-exclamation text-rose-400',
+        info: 'fa-circle-info text-amber-400'
+      };
+
+      toast.className = `pointer-events-auto border ${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-xs sm:text-sm font-medium transition-all duration-300 transform translate-y-2 opacity-0`;
+      toast.innerHTML = `
+        <i class="fa-solid ${icons[type] || icons.info} text-base shrink-0"></i>
+        <span class="flex-1 text-gray-100">${escapeHtml(message)}</span>
+      `;
+
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
