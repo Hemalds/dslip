@@ -1,7 +1,7 @@
 {
   "name": "Dispatch Slip",
   "short_name": "Dispatch Slip",
-  "description": "Individual Bag Weighing, Size-Wise Breakdown & Instant A4 PDF Dispatch Slip",
+  "description": "Individual Bag Weighing, Size-Wise Breakdown & Instant PDF Dispatch Slip",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
