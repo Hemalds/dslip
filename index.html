@@ -19,10 +19,10 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
   <!-- PWA Meta & Dynamic Manifest -->
-  <meta name="theme-color" content="#0a0c10" />
+  <meta name="theme-color" content="#f8fafc" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Dispatch Slip" />
   <link id="pwa-manifest-link" rel="manifest" />
   <link id="pwa-apple-icon" rel="apple-touch-icon" />
@@ -219,7 +219,7 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col selection:bg-amber-500 selection:text-charcoal-950">
+<body class="light-theme min-h-screen flex flex-col selection:bg-amber-500 selection:text-charcoal-950">
 
   <!-- Toast Notification Container -->
   <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
@@ -500,9 +500,9 @@
 
         <!-- Primary Toolbar Actions -->
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <button type="button" id="theme-toggle-btn" onclick="toggleTheme()" title="Switch to Light Theme"
+          <button type="button" id="theme-toggle-btn" onclick="toggleTheme()" title="Switch to Dark Theme"
             class="w-10 h-10 rounded-xl bg-charcoal-850/90 hover:bg-charcoal-800 border border-charcoal-700/80 hover:border-amber-500/40 text-amber-400 flex items-center justify-center transition shadow-sm">
-            <i id="theme-toggle-icon" class="fa-solid fa-sun text-sm"></i>
+            <i id="theme-toggle-icon" class="fa-solid fa-moon text-sm"></i>
           </button>
 
           <button type="button" onclick="openCompanyModal()" title="Customize Company Print Header"
@@ -513,7 +513,7 @@
           <button type="button" onclick="downloadGitHubPwaZip()" title="Download GitHub Pages PWA ZIP with DS PNG Icons"
             class="px-3 py-2 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/40 text-violet-300 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition shadow-sm">
             <i class="fa-brands fa-github text-sm text-violet-300"></i>
-            <span class="hidden xl:inline">PWA ZIP</span>
+            <span>PWA ZIP</span>
           </button>
 
           <button type="button" onclick="openDraftsModal()"
@@ -968,7 +968,7 @@
           return;
         }
       } catch (e) {}
-      applyTheme('dark');
+      applyTheme('light');
     }
 
     function toggleTheme() {
